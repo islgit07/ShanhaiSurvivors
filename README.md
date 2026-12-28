@@ -1,14 +1,16 @@
 # 山海幻灵 Unity 学习版
 
-Godot 版已停止更新。本仓库是迁移后的 Unity 版，后续更新在这里进行。
+本仓库是《山海幻灵》的 Unity 6.3.26f1 独立迁移仓库。Godot 原工程保留在旧仓库作对照，本仓库不修改 Godot 文件。
 
 - Unity 版本：6.3.26f1
 - 入口场景：`Assets/Scenes/Main.unity`
 - 运行入口：`Assets/Scripts/ShanhaiUnityApp.cs`
-- 玩法：黑白水墨开始页、俯视地图、篝火昼夜、怪物追击、魂魄、暂停、设置和商人对话
+- 当前进度：v0.0023-unity.1 可玩纵切，含二十波昼夜、四类基础怪、六格灵兽与三本命、升级三选一、同名合成、暂停和商人对话
 - 旧 Godot 版（v0.0023，已停止更新）：https://github.com/islgit07/Shanhai-Spirits-Survivors
 
 项目使用 Unity 内置 IMGUI 绘制界面，便于直接阅读和拆分学习。Godot 原工程作为对照与回退版本，保留在旧仓库。
+
+本阶段完成与尚未迁入的清单、数值口径和验证命令见 [MIGRATION.md](MIGRATION.md)。当前实体仍是黑白圆点占位，不等同于 Godot 版的完整美术与全部玩法。
 
 ## 启动
 
