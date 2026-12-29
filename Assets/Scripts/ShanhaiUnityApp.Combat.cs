@@ -15,6 +15,7 @@ public sealed partial class ShanhaiUnityApp
 
         UpdateZones(dt);
         MovePlayer(dt);
+        UpdateChests(dt);
         UpdateCampfireInteraction(dt);
         if (_screen != Screen.Game) return;
         UpdateCampfireVisual(dt);
@@ -168,6 +169,43 @@ public sealed partial class ShanhaiUnityApp
             {
                 zone.Tick = .25f;
             }
+        }
+    }
+
+    private void UpdateChests(float dt)
+    {
+        if (_player == null) return;
+        Vector2 playerPos = _player.transform.position;
+        for (int i = 0; i < _chests.Count; i++)
+        {
+            ChestRuntime chest = _chests[i];
+            if (chest.Opened) continue;
+            chest.Pulse += dt;
+            if (chest.Renderer != null)
+            {
+                float pulse = 1f + Mathf.Sin(chest.Pulse * 3.4f) * .07f;
+                chest.Renderer.transform.localScale = Vector3.one * (.42f * pulse);
+            }
+            if ((chest.Pos - playerPos).sqrMagnitude <= ShanhaiRules.ChestInteractRadius * ShanhaiRules.ChestInteractRadius)
+                OpenChest(chest);
+        }
+    }
+
+    private void OpenChest(ChestRuntime chest)
+    {
+        if (chest.Opened) return;
+        chest.Opened = true;
+        if (chest.Object != null) chest.Object.SetActive(false);
+        bool heal = UnityEngine.Random.value < ShanhaiRules.ChestHealChance && _hp < ShanhaiRules.MasterMaxHp;
+        if (heal)
+        {
+            HealPlayer(ShanhaiRules.ChestHealAmount);
+            ShowNotice($"宝箱开启 · 生命 +{ShanhaiRules.ChestHealAmount}");
+        }
+        else
+        {
+            _souls += ShanhaiRules.ChestSouls;
+            ShowNotice($"宝箱开启 · 魂魄 +{ShanhaiRules.ChestSouls}");
         }
     }
 

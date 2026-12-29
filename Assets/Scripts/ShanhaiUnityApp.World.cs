@@ -97,6 +97,7 @@ public sealed partial class ShanhaiUnityApp
         }
 
         BuildZones(rng);
+        BuildChests(rng);
 
         _campfire = CreateMarker("Campfire", Vector2.zero, new Color(.12f, .12f, .11f, 1f), CampfireBaseScale, 5);
         SpriteRenderer halo = Sprite(_campfire.transform, new Color(.98f, .98f, .97f, .70f), true, 4);
@@ -134,6 +135,7 @@ public sealed partial class ShanhaiUnityApp
         _companions.Clear();
         _shots.Clear();
         _hazards.Clear();
+        _chests.Clear();
         _zones.Clear();
         _obstacles.Clear();
         if (_worldRoot != null)
@@ -190,6 +192,34 @@ public sealed partial class ShanhaiUnityApp
                 WindDir = kinds[i] == ZoneKind.Wind ? new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) : Vector2.zero,
                 Tick = 0f, Object = visual.gameObject,
             });
+        }
+    }
+
+    private void BuildChests(System.Random rng)
+    {
+        int count = rng.Next(ShanhaiRules.ChestCountMin, ShanhaiRules.ChestCountMax + 1);
+        for (int i = 0; i < count; i++)
+        {
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                Vector2 candidate = new Vector2(Range(rng, -21f, 21f), Range(rng, -21f, 21f));
+                if (candidate.magnitude < 7f || !IsSpawnSpotFree(candidate, .9f)) continue;
+                bool overlaps = false;
+                for (int j = 0; j < _chests.Count; j++)
+                    if ((_chests[j].Pos - candidate).sqrMagnitude < 3.2f * 3.2f) overlaps = true;
+                if (overlaps) continue;
+
+                GameObject chest = CreateMarker("Chest", candidate, new Color(.64f, .48f, .20f, 1f), .42f, 3);
+                SpriteRenderer lid = Sprite(chest.transform, new Color(.92f, .84f, .62f, .9f), true, 4);
+                lid.transform.localScale = Vector3.one * .48f;
+                _chests.Add(new ChestRuntime
+                {
+                    Pos = candidate,
+                    Object = chest,
+                    Renderer = chest.GetComponent<SpriteRenderer>(),
+                });
+                break;
+            }
         }
     }
 

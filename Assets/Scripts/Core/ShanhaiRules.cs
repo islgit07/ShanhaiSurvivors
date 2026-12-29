@@ -31,6 +31,12 @@ namespace Shanhai
         public const float VictoryRestartDelay = 3f;
         public const int SoulPickupValue = 1;
         public const int SoulPickupPoolSize = 64;
+        public const int ChestCountMin = 2;
+        public const int ChestCountMax = 3;
+        public const int ChestSouls = 30;
+        public const float ChestHealChance = .5f;
+        public const int ChestHealAmount = 2;
+        public const float ChestInteractRadius = .72f;
 
         public const int ShamblerKind = 0;
         public const int ArmorKind = 1;

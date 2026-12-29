@@ -12,13 +12,13 @@
 | 玩家 | 8 点生命、受击无敌 1.25 秒、移动速度 8、反弹障碍、25 点首级经验且逐级 +15、30 级封顶 |
 | 灵兽 | 六格队伍、三选一升级、同名同级连锁合成 N→R→SR→SSR、满队只给可合成的选项 |
 | 本命 | 饕餮/烛龙/穷奇三选一，R 起启用吞噬/迷雾/颠倒；数值与 Godot v0.0023 对齐 |
-| 场景 | 宣纸底、随机可碰撞岩石、80 个岩石、泥地/灵泉/荆棘/疾风带效果区、毕方火区、相机跟随、魂魄掉落与吸附拾取 |
+| 场景 | 宣纸底、随机可碰撞岩石、80 个岩石、泥地/灵泉/荆棘/疾风带效果区、宝箱、毕方火区、相机跟随、魂魄掉落与吸附拾取 |
 | 界面 | 开始、择本命、设置、HUD、暂停、商人对话、升级三选一、死亡、胜利，全程 IMGUI |
 | 输入 | WASD / 方向键移动，E 点火、祈祷、对话，Esc 暂停或关闭对话 |
 
 ## 尚未迁入或仍是占位
 
-- 宝箱、符箓/完整升级树，以及 Godot 版的商店购买和局外本命养成。
+- 符箓/完整升级树，以及 Godot 版的商店购买和局外本命养成。
 - 存档、音量/音效、原版完整美术和逐帧动画。当前所有实体是 Unity 内置圆点/圆形占位，特异技能只有颜色、状态等轻量表现。
 - 新手引导和更细的命中反馈。当前是学习版的第一轮可玩纵切。
 
@@ -48,4 +48,4 @@
   --migration-runtime-smoke -logFile Logs/migration-runtime.log
 ```
 
-最近一次结果：纯规则 **37/37**，运行流程 **30/30**，Windows 构建成功，报告在 `Logs/migration-smoke.json` 和 `Logs/migration-runtime.json`（`Logs/` 不入库）。正式发布版可用 `-executeMethod ShanhaiUnityBuild.BuildWindowsRelease` 构建，不带开发水印和自动冒烟入口。
+最近一次结果：纯规则 **37/37**，运行流程 **32/32**，Windows 构建成功，报告在 `Logs/migration-smoke.json` 和 `Logs/migration-runtime.json`（`Logs/` 不入库）。正式发布版可用 `-executeMethod ShanhaiUnityBuild.BuildWindowsRelease` 构建，不带开发水印和自动冒烟入口。

@@ -61,6 +61,15 @@ public sealed partial class ShanhaiUnityApp
             $"roster={_roster.Count} companions={_companions.Count} obstacles={_obstacles.Count}");
         Check("world_has_ink_obstacles", _obstacles.Count >= 40, $"obstacles={_obstacles.Count}");
         Check("world_has_effect_zones", _zones.Count >= 4, $"zones={_zones.Count}");
+        Check("world_has_chests", _chests.Count >= ShanhaiRules.ChestCountMin,
+            $"chests={_chests.Count}");
+        int soulsBeforeChest = _souls;
+        int hpBeforeChest = _hp;
+        ChestRuntime chestFixture = _chests.Count > 0 ? _chests[0] : null;
+        if (chestFixture != null) OpenChest(chestFixture);
+        Check("chest_opens_and_rewards", chestFixture != null && chestFixture.Opened
+            && (_souls > soulsBeforeChest || _hp > hpBeforeChest),
+            $"opened={chestFixture?.Opened} souls={_souls} hp={_hp}");
         SpawnMonster(ShanhaiRules.ZhengKind, 3, (Vector2)_player.transform.position + new Vector2(3f, 0f));
         MonsterRuntime zheng = _monsters[_monsters.Count - 1];
         UpdateMonsters(0.016f);

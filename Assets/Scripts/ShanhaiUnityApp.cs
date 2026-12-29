@@ -27,6 +27,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private readonly List<CompanionRuntime> _companions = new List<CompanionRuntime>();
     private readonly List<ShotRuntime> _shots = new List<ShotRuntime>();
     private readonly List<HazardRuntime> _hazards = new List<HazardRuntime>();
+    private readonly List<ChestRuntime> _chests = new List<ChestRuntime>();
     private readonly List<Obstacle> _obstacles = new List<Obstacle>();
     private readonly List<ZoneRuntime> _zones = new List<ZoneRuntime>();
     private readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
@@ -137,6 +138,15 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         public float Time;
         public float Tick;
         public GameObject Object;
+    }
+
+    private sealed class ChestRuntime
+    {
+        public Vector2 Pos;
+        public bool Opened;
+        public float Pulse;
+        public GameObject Object;
+        public SpriteRenderer Renderer;
     }
 
     private enum ZoneKind { Mud, Spring, Thorns, Wind }
