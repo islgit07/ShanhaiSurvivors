@@ -36,6 +36,8 @@ public sealed partial class ShanhaiUnityApp
     {
         MetaProgress.PersistenceEnabled = false;
         MetaProgress.ResetForSmoke();
+        RunSave.PersistenceEnabled = false;
+        RunSave.ResetForSmoke();
         string logDir = Path.Combine(Directory.GetCurrentDirectory(), "Logs");
         Directory.CreateDirectory(logDir);
         var checks = new List<RuntimeCheck>();
@@ -74,6 +76,16 @@ public sealed partial class ShanhaiUnityApp
         Check("world_has_effect_zones", _zones.Count >= 4, $"zones={_zones.Count}");
         Check("world_has_chests", _chests.Count >= ShanhaiRules.ChestCountMin,
             $"chests={_chests.Count}");
+        SaveRunSnapshot();
+        RunSaveData snapshot = RunSave.Load();
+        Check("run_snapshot_serializes", snapshot != null && snapshot.Valid
+            && snapshot.FateId == "taotie" && snapshot.WorldSeed == _worldSeed,
+            $"snapshot={snapshot != null} fate={snapshot?.FateId} seed={snapshot?.WorldSeed}");
+        yield return ResumeRun();
+        yield return new WaitForSecondsRealtime(.8f);
+        Check("run_snapshot_resumes", _screen == Screen.Game && _running
+            && _roster.FateId == "taotie" && _player != null && _worldRoot != null,
+            $"screen={_screen} roster={_roster.FateId}");
         int soulsBeforeChest = _souls;
         int hpBeforeChest = _hp;
         ChestRuntime chestFixture = _chests.Count > 0 ? _chests[0] : null;
@@ -218,6 +230,8 @@ public sealed partial class ShanhaiUnityApp
         Debug.Log($"[SHANHAI-RUNTIME] {report.result} {passed}/{checks.Count} at {UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
         MetaProgress.ResetForSmoke();
         MetaProgress.PersistenceEnabled = true;
+        RunSave.ResetForSmoke();
+        RunSave.PersistenceEnabled = true;
         Application.Quit(passed == checks.Count ? 0 : 1);
     }
 

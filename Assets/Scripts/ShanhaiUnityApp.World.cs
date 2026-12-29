@@ -50,8 +50,12 @@ public sealed partial class ShanhaiUnityApp
         ClearWorld();
         _worldRoot = new GameObject("InkWorld");
 
-        SpriteRenderer ground = Sprite(_worldRoot.transform, Paper, false, 0);
-        ground.transform.localScale = new Vector3(WorldHalf * 2f, WorldHalf * 2f, 1f);
+        SpriteRenderer ground = FormalSprite(_worldRoot.transform, "Art/bg_ash", Vector2.zero, WorldHalf * 2f, -3)
+            ?? Sprite(_worldRoot.transform, Paper, false, 0);
+        if (ground.sprite != null)
+            ground.transform.localScale = new Vector3(
+                WorldHalf * 2f / Mathf.Max(.01f, ground.sprite.bounds.size.x),
+                WorldHalf * 2f / Mathf.Max(.01f, ground.sprite.bounds.size.y), 1f);
         ground.name = "PaperGround";
 
         LineRenderer frame = Line(_worldRoot.transform, Ink, .08f, 1);
@@ -63,7 +67,9 @@ public sealed partial class ShanhaiUnityApp
             new Vector3(WorldHalf, WorldHalf), new Vector3(WorldHalf, -WorldHalf),
         });
 
-        var rng = new System.Random(unchecked(System.Environment.TickCount * 31 + 20261229));
+        var rng = new System.Random(_worldSeed == 0
+            ? unchecked(System.Environment.TickCount * 31 + 20261229)
+            : _worldSeed);
         for (int i = 0; i < 6; i++)
         {
             Vector2 p = new Vector2(Range(rng, -22f, 22f), Range(rng, -22f, 22f));
@@ -321,11 +327,47 @@ public sealed partial class ShanhaiUnityApp
 
     private GameObject CreateMarker(string name, Vector2 position, Color color, float scale, int order)
     {
+        string formalResource = name switch
+        {
+            "Chest" => "Art/chest",
+            "Merchant" => "Art/merchant",
+            "Player" => "Art/player",
+            "Companion" => "Art/pet",
+            "Soul" => "Art/coin",
+            _ => "",
+        };
+        if (!string.IsNullOrEmpty(formalResource))
+        {
+            SpriteRenderer formal = FormalSprite(_worldRoot.transform, formalResource, position, scale, order);
+            if (formal != null) return formal.gameObject;
+        }
         SpriteRenderer sprite = Sprite(_worldRoot.transform, color, true, order);
         sprite.name = name;
         sprite.transform.position = new Vector3(position.x, position.y, 0f);
         sprite.transform.localScale = Vector3.one * scale;
         return sprite.gameObject;
+    }
+
+    private SpriteRenderer FormalSprite(Transform parent, string resource, Vector2 position, float scale, int order)
+    {
+        if (!_formalSprites.TryGetValue(resource, out Sprite sprite))
+        {
+            Texture2D texture = Resources.Load<Texture2D>(resource);
+            if (texture == null) return null;
+            float pixelsPerUnit = Mathf.Max(texture.width, texture.height);
+            sprite = UnityEngine.Sprite.Create(texture,
+                new Rect(0f, 0f, texture.width, texture.height), new Vector2(.5f, .5f), pixelsPerUnit);
+            _formalSprites[resource] = sprite;
+        }
+        var go = new GameObject("FormalSprite");
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(position.x, position.y, 0f);
+        go.transform.localScale = Vector3.one * scale;
+        SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.color = Color.white;
+        renderer.sortingOrder = order;
+        return renderer;
     }
 
     private SpriteRenderer Sprite(Transform parent, Color color, bool circle, int order)

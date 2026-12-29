@@ -24,10 +24,11 @@ public sealed partial class ShanhaiUnityApp
         GUI.Label(new Rect(0, 128, 1280, 90), "山海幻灵", _titleStyle);
         GUI.Label(new Rect(0, 214, 1280, 30), "INK SURVIVORS  ·  UNITY EDITION", _smallStyle);
         GUI.Label(new Rect(0, 252, 1280, 34), "一张宣纸，一簇篝火，二十夜山海试炼", _bodyStyle);
-        if (InkButton(new Rect(565, 330, 150, 50), "开始")) _screen = Screen.SpiritSelect;
-        if (InkButton(new Rect(565, 400, 150, 50), "养成")) _screen = Screen.MetaGrowth;
-        if (InkButton(new Rect(565, 470, 150, 50), "设置")) _screen = Screen.Settings;
-        GUI.Label(new Rect(0, 535, 1280, 28), $"局外魂魄 · {MetaProgress.Data.Souls}", _smallStyle);
+        if (InkButton(new Rect(565, 300, 150, 50), "开始")) _screen = Screen.SpiritSelect;
+        if (RunSave.HasSnapshot && InkButton(new Rect(565, 365, 150, 50), "继续")) StartCoroutine(ResumeRun());
+        if (InkButton(new Rect(565, 430, 150, 50), "养成")) _screen = Screen.MetaGrowth;
+        if (InkButton(new Rect(565, 495, 150, 50), "设置")) _screen = Screen.Settings;
+        GUI.Label(new Rect(0, 555, 1280, 28), $"局外魂魄 · {MetaProgress.Data.Souls}", _smallStyle);
         GUI.Label(new Rect(0, 640, 1280, 28), $"版本 {Version}", _smallStyle);
         GUI.Label(new Rect(0, 675, 1280, 24), "黑白水墨 · 俯视幸存者学习版", _smallStyle);
     }

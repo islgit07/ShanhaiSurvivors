@@ -51,6 +51,22 @@ namespace Shanhai
             FateId = "";
         }
 
+        public void Restore(string fateId, string[] ids, int[] rarities)
+        {
+            Clear();
+            FateId = fateId ?? "";
+            if (ids == null) return;
+            for (int i = 0; i < ids.Length && _members.Count < MaxSlots; i++)
+            {
+                if (!BeastCatalog.Contains(ids[i])) continue;
+                bool isFate = ids[i] == FateId && _members.Count == 0;
+                var member = new RunCompanion(ids[i], isFate);
+                if (rarities != null && i < rarities.Length)
+                    member.Rarity = (BeastRarity)Math.Clamp(rarities[i], 0, (int)BeastRarity.SSR);
+                _members.Add(member);
+            }
+        }
+
         public bool Has(string id) => _members.Any(m => m.Id == id);
 
         public int RarityOf(string id)

@@ -35,6 +35,16 @@ namespace Shanhai
         public event Action DawnCame;
         public event Action RunWonEvent;
 
+        public void Restore(int phase, int night, int wave, int spawnedInWave, bool waveCleared)
+        {
+            Phase = (NightPhase)Math.Clamp(phase, 0, (int)NightPhase.RunWon);
+            Night = Math.Max(0, night);
+            Wave = Math.Clamp(wave, 0, ShanhaiRules.NightWaveTotal);
+            SpawnedInWave = Math.Max(0, spawnedInWave);
+            _waveCleared = waveCleared;
+            _timer = Phase == NightPhase.Breather ? ShanhaiRules.WaveBreatherTime : 0f;
+        }
+
         public NightDirector(Func<int, bool> spawnOne)
         {
             _spawnOne = spawnOne ?? throw new ArgumentNullException(nameof(spawnOne));

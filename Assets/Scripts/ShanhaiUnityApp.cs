@@ -31,6 +31,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private readonly List<Obstacle> _obstacles = new List<Obstacle>();
     private readonly List<ZoneRuntime> _zones = new List<ZoneRuntime>();
     private readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
+    private readonly Dictionary<string, Sprite> _formalSprites = new Dictionary<string, Sprite>();
 
     private NightDirector _director;
     private GameObject _worldRoot;
@@ -39,6 +40,8 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private GameObject _campfireEmber;
     private GameObject _merchant;
     private Transform _monsterRoot;
+    private int _worldSeed;
+    private float _runSaveTimer;
     private Screen _screen = Screen.Menu;
     private int _hp = ShanhaiRules.MasterMaxHp;
     private int _souls;
@@ -106,6 +109,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         public float SpeedBuffMul = 1f;
         public Vector2 LockedDirection;
         public int SpecialPhase;
+        public bool FormalArt;
         public GameObject Object;
         public SpriteRenderer Renderer;
     }
@@ -184,6 +188,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         MetaProgress.Load();
         Application.targetFrameRate = 60;
         BuildCamera();
+        BuildAudio();
         _director = new NightDirector(SpawnWarning);
         _director.NightStarted += OnNightStarted;
         _director.WaveStarted += OnWaveStarted;
@@ -200,6 +205,15 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private void Update()
     {
         _fadeAlpha = Mathf.MoveTowards(_fadeAlpha, _fadeTarget, _fadeSpeed * Time.unscaledDeltaTime);
+        if (_running && (_screen == Screen.Game || _screen == Screen.Pause || _screen == Screen.Dialogue))
+        {
+            _runSaveTimer -= Time.unscaledDeltaTime;
+            if (_runSaveTimer <= 0f)
+            {
+                _runSaveTimer = 2f;
+                SaveRunSnapshot();
+            }
+        }
         if (_screen == Screen.Game && _running)
         {
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -290,12 +304,19 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         return texture;
     }
 
-    private bool InkButton(Rect rect, string text) => GUI.Button(rect, text, _buttonStyle);
+    private bool InkButton(Rect rect, string text)
+    {
+        bool clicked = GUI.Button(rect, text, _buttonStyle);
+        if (clicked) PlaySfx("tap", .55f);
+        return clicked;
+    }
 
     private IEnumerator BeginRun(string spiritId)
     {
         if (_startingRun) yield break;
         _startingRun = true;
+        RunSave.Clear();
+        _worldSeed = unchecked(Environment.TickCount * 31 + 20261229);
         Fade(1f, .35f);
         yield return new WaitForSecondsRealtime(.36f);
         _roster.SetFate(spiritId);
@@ -329,11 +350,13 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         _playerDead = false;
         _running = false;
         _director.ResetToDay();
+        _runSaveTimer = 2f;
     }
 
     private IEnumerator ReturnToMenu()
     {
         MetaProgress.AddSouls(_souls);
+        RunSave.Clear();
         Fade(1f, .55f);
         yield return new WaitForSecondsRealtime(.6f);
         ClearWorld();
@@ -356,6 +379,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     {
         if (!_running) return;
         _screen = _screen == Screen.Pause ? Screen.Game : Screen.Pause;
+        if (_screen == Screen.Pause) SaveRunSnapshot();
     }
 
     private void OpenDialogue()

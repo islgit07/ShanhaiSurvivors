@@ -108,12 +108,14 @@ public sealed partial class ShanhaiUnityApp
         _hp -= amount;
         _prayTime = 0f;
         _hurtFlash = 0.3f;
+        PlaySfx("hurt");
         if (!bypassInvulnerability) _invulnTimer = ShanhaiRules.MasterInvulnTime;
         if (_hp > 0) return;
 
         _hp = 0;
         _playerDead = true;
         _running = false;
+        RunSave.Clear();
         _screen = Screen.Death;
         _deathRevealAt = Time.unscaledTime + ShanhaiRules.DeathRestartDelay;
         ClearShots();
@@ -278,7 +280,23 @@ public sealed partial class ShanhaiUnityApp
             ShanhaiRules.ZhujianKind => .46f,
             _ => .36f,
         };
-        GameObject obj = CreateMarker("Monster", pos, MonsterColor(kind), scale, 4);
+        string art = kind switch
+        {
+            ShanhaiRules.ArmorKind => "Art/enemy_brute",
+            ShanhaiRules.RangedKind => "Art/enemy_spitter",
+            ShanhaiRules.SlowKind => "Art/enemy_floater",
+            ShanhaiRules.ZhengKind => "Art/enemy_elite",
+            ShanhaiRules.QinyuanKind => "Art/enemy_runner",
+            ShanhaiRules.BifangKind => "Art/boss",
+            ShanhaiRules.MengjiKind => "Art/enemy_runner",
+            ShanhaiRules.ZiyuKind => "Art/enemy_elite",
+            ShanhaiRules.ZhujianKind => "Art/boss",
+            _ => "Art/enemy_shambler",
+        };
+        SpriteRenderer formal = FormalSprite(_monsterRoot, art, pos, scale, 4);
+        GameObject obj = formal != null
+            ? formal.gameObject
+            : CreateMarker("Monster", pos, MonsterColor(kind), scale, 4);
         var monster = new MonsterRuntime
         {
             Kind = kind,
@@ -290,6 +308,7 @@ public sealed partial class ShanhaiUnityApp
             SpecialPhase = kind == ShanhaiRules.MengjiKind ? 1 : 0,
             Object = obj,
             Renderer = obj.GetComponent<SpriteRenderer>(),
+            FormalArt = formal != null,
         };
         _monsters.Add(monster);
     }
@@ -493,7 +512,7 @@ public sealed partial class ShanhaiUnityApp
     private void UpdateMonsterColor(MonsterRuntime monster)
     {
         if (monster.Renderer == null) return;
-        Color color = MonsterColor(monster.Kind);
+        Color color = monster.FormalArt ? Color.white : MonsterColor(monster.Kind);
         if (monster.SpecialPhase == 1 && monster.Kind == ShanhaiRules.ZhengKind)
             color = new Color(1f, .62f, .32f, 1f);
         else if (monster.SpecialPhase == 1 && monster.Kind == ShanhaiRules.MengjiKind)
@@ -701,6 +720,7 @@ public sealed partial class ShanhaiUnityApp
             SoulRuntime soul = _soulItems[i];
             if ((soul.Pos - playerPos).sqrMagnitude > .75f * .75f) continue;
             _souls += soul.Value;
+            PlaySfx("soul", .5f);
             if (soul.Object != null) Destroy(soul.Object);
             _soulItems.RemoveAt(i);
         }
@@ -721,6 +741,8 @@ public sealed partial class ShanhaiUnityApp
 
     private void OnNightStarted(int night)
     {
+        PlayMusic("night");
+        PlaySfx("night", .35f);
         SetCampfireLit(true);
         ShowNotice($"第 {night} 夜 · 守住篝火");
     }
@@ -737,6 +759,8 @@ public sealed partial class ShanhaiUnityApp
 
     private void OnDawnCame()
     {
+        PlayMusic("hearth");
+        PlaySfx("dawn", .65f);
         ClearWarnings();
         ClearShots();
         ClearHazards();
