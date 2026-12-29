@@ -123,7 +123,7 @@ public sealed partial class ShanhaiUnityApp
     private void HealPlayer(int amount)
     {
         if (_playerDead || amount <= 0) return;
-        _hp = Mathf.Min(ShanhaiRules.MasterMaxHp, _hp + amount);
+        _hp = Mathf.Min(CurrentMaxHp(), _hp + amount);
     }
 
     private void ApplyChill()
@@ -196,7 +196,7 @@ public sealed partial class ShanhaiUnityApp
         if (chest.Opened) return;
         chest.Opened = true;
         if (chest.Object != null) chest.Object.SetActive(false);
-        bool heal = UnityEngine.Random.value < ShanhaiRules.ChestHealChance && _hp < ShanhaiRules.MasterMaxHp;
+        bool heal = UnityEngine.Random.value < ShanhaiRules.ChestHealChance && _hp < CurrentMaxHp();
         if (heal)
         {
             HealPlayer(ShanhaiRules.ChestHealAmount);
@@ -740,6 +740,7 @@ public sealed partial class ShanhaiUnityApp
         ClearWarnings();
         ClearShots();
         ClearHazards();
+        ResetMerchantStock();
         SetCampfireLit(false);
         _prayTime = 0f;
         DissolveMonstersToSouls();
@@ -843,8 +844,8 @@ public sealed partial class ShanhaiUnityApp
                 desired = dist > range ? delta / dist : Vector2.zero;
                 if (dist <= range && runtime.AttackCooldown <= 0f)
                 {
-                    runtime.AttackCooldown = ShanhaiRules.BeastCooldown[rarity];
-                    bool killed = DamageMonster(target, ShanhaiRules.BeastDamage[rarity], runtime.Key);
+                    runtime.AttackCooldown = CurrentCompanionCooldown(member, rarity);
+                    bool killed = DamageMonster(target, CurrentCompanionDamage(member, rarity), runtime.Key);
                     if (!killed && member.Special == BeastSpecial.Charm && target.CharmTimer <= 0f &&
                         UnityEngine.Random.value < ShanhaiRules.CharmChance[rarity])
                     {

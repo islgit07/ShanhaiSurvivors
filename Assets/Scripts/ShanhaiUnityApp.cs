@@ -15,7 +15,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private static readonly Color Ink = new(0.08f, 0.08f, 0.075f, 1f);
     private static readonly Color SoftInk = new(0.16f, 0.16f, 0.15f, 1f);
 
-    private enum Screen { Menu, SpiritSelect, Game, Settings, Pause, Dialogue, Upgrade, Death, RunWon }
+    private enum Screen { Menu, SpiritSelect, Game, Settings, MetaGrowth, Pause, Dialogue, Upgrade, Death, RunWon }
     private static ShanhaiUnityApp _instance;
 
     private readonly RunLevel _level = new RunLevel();
@@ -62,6 +62,9 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private bool _startingRun;
     private int _pendingOffers;
     private string[] _offerIds = Array.Empty<string>();
+    private int _metaTab;
+    private int _merchantDay;
+    private bool[] _merchantPurchased = Array.Empty<bool>();
 
     private GUIStyle _titleStyle;
     private GUIStyle _headingStyle;
@@ -178,6 +181,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         }
 
         _instance = this;
+        MetaProgress.Load();
         Application.targetFrameRate = 60;
         BuildCamera();
         _director = new NightDirector(SpawnWarning);
@@ -217,6 +221,10 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         {
             _screen = Screen.Menu;
         }
+        else if (_screen == Screen.MetaGrowth && Input.GetKeyDown(KeyCode.Escape))
+        {
+            _screen = Screen.Menu;
+        }
     }
 
     private void OnGUI()
@@ -233,6 +241,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
             DrawSettings();
         }
         else if (_screen == Screen.SpiritSelect) DrawSpiritSelect();
+        else if (_screen == Screen.MetaGrowth) DrawMetaGrowth();
         else if (_screen == Screen.Game) DrawGameHud();
         else if (_screen == Screen.Pause) { DrawGameHud(); DrawPause(); }
         else if (_screen == Screen.Dialogue) { DrawGameHud(); DrawDialogue(); }
@@ -289,8 +298,9 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         _startingRun = true;
         Fade(1f, .35f);
         yield return new WaitForSecondsRealtime(.36f);
-        ResetRunState();
         _roster.SetFate(spiritId);
+        ResetRunState();
+        ResetMerchantStock();
         BuildWorld();
         SyncCompanions();
         _screen = Screen.Game;
@@ -302,7 +312,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private void ResetRunState()
     {
         _level.Reset();
-        _hp = ShanhaiRules.MasterMaxHp;
+        _hp = CurrentMaxHp();
         _souls = 0;
         _invulnTimer = 0f;
         _chillTimer = 0f;
@@ -323,6 +333,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
 
     private IEnumerator ReturnToMenu()
     {
+        MetaProgress.AddSouls(_souls);
         Fade(1f, .55f);
         yield return new WaitForSecondsRealtime(.6f);
         ClearWorld();

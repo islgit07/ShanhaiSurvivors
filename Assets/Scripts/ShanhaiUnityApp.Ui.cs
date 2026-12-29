@@ -25,7 +25,9 @@ public sealed partial class ShanhaiUnityApp
         GUI.Label(new Rect(0, 214, 1280, 30), "INK SURVIVORS  ·  UNITY EDITION", _smallStyle);
         GUI.Label(new Rect(0, 252, 1280, 34), "一张宣纸，一簇篝火，二十夜山海试炼", _bodyStyle);
         if (InkButton(new Rect(565, 330, 150, 50), "开始")) _screen = Screen.SpiritSelect;
-        if (InkButton(new Rect(565, 400, 150, 50), "设置")) _screen = Screen.Settings;
+        if (InkButton(new Rect(565, 400, 150, 50), "养成")) _screen = Screen.MetaGrowth;
+        if (InkButton(new Rect(565, 470, 150, 50), "设置")) _screen = Screen.Settings;
+        GUI.Label(new Rect(0, 535, 1280, 28), $"局外魂魄 · {MetaProgress.Data.Souls}", _smallStyle);
         GUI.Label(new Rect(0, 640, 1280, 28), $"版本 {Version}", _smallStyle);
         GUI.Label(new Rect(0, 675, 1280, 24), "黑白水墨 · 俯视幸存者学习版", _smallStyle);
     }
@@ -94,7 +96,7 @@ public sealed partial class ShanhaiUnityApp
         GUI.color = Color.white;
         DrawPanel(new Rect(18, 18, 370, 136), Color.white);
         GUI.Label(new Rect(32, 27, 340, 28),
-            $"生命 {_hp} / {ShanhaiRules.MasterMaxHp}　等级 {_level.Level}　夜 {_director.Night}", _leftStyle);
+            $"生命 {_hp} / {CurrentMaxHp()}　等级 {_level.Level}　夜 {_director.Night}", _leftStyle);
         GUI.Label(new Rect(32, 58, 340, 26),
             _level.IsMax ? $"经验 {_level.Xp} · 已满级" : $"经验 {_level.Xp} / {_level.XpToNext}", _leftStyle);
         GUI.Label(new Rect(32, 86, 340, 26), PhaseText(), _leftStyle);
@@ -158,10 +160,73 @@ public sealed partial class ShanhaiUnityApp
     {
         DrawDimOverlay();
         GUI.color = Color.white;
-        DrawPanel(new Rect(150, 455, 980, 230), Color.white);
-        GUI.Label(new Rect(180, 480, 430, 38), "行脚灵商 · 云游子", _headingStyle);
-        GUI.Label(new Rect(180, 535, 900, 52), "「白昼未尽，看看今日带来的灵物吧。灵兽会在升级时随缘而来。」", _bodyStyle);
-        if (InkButton(new Rect(565, 610, 150, 46), "暂且别过")) CloseDialogue();
+        DrawPanel(new Rect(110, 300, 1060, 390), Color.white);
+        GUI.Label(new Rect(140, 320, 1000, 42), "行脚灵商 · 云游子", _headingStyle);
+        GUI.Label(new Rect(140, 365, 1000, 34), $"「第 {_merchantDay} 昼，灵物只留一件。今日魂魄：{_souls}」", _bodyStyle);
+        for (int i = 0; i < MerchantGoods.Length; i++)
+        {
+            MerchantGood good = MerchantGoods[i];
+            int column = i % 2;
+            int row = i / 2;
+            bool sold = i < _merchantPurchased.Length && _merchantPurchased[i];
+            string status = sold ? "已售罄" : $"{good.Price} 魂魄";
+            string text = $"{good.Name} · {status}\n{good.Description}";
+            if (InkButton(new Rect(145 + column * 500, 425 + row * 82, 470, 68), text)) BuyMerchantGood(i);
+        }
+        if (InkButton(new Rect(565, 640, 150, 38), "暂且别过")) CloseDialogue();
+    }
+
+    private void DrawMetaGrowth()
+    {
+        GUI.color = Color.white;
+        GUI.Label(new Rect(0, 36, 1280, 58), "局外养成 · 符箓谱", _headingStyle);
+        GUI.Label(new Rect(0, 92, 1280, 28), $"魂魄 {MetaProgress.Data.Souls}　每项升级都会自动保存", _bodyStyle);
+        for (int i = 0; i < BeastCatalog.FateChoices.Length; i++)
+        {
+            BeastDef def = BeastCatalog.FateChoices[i];
+            Rect tab = new Rect(180 + i * 310, 128, 270, 46);
+            if (InkButton(tab, i == _metaTab ? $"◆ {def.Name}" : def.Name)) _metaTab = i;
+        }
+
+        string fate = BeastCatalog.FateChoices[_metaTab].Id;
+        DrawPanel(new Rect(70, 195, 550, 405), Color.white);
+        DrawPanel(new Rect(660, 195, 550, 405), Color.white);
+        GUI.Label(new Rect(90, 215, 510, 38), "本命符箓", _headingStyle);
+        GUI.Label(new Rect(680, 215, 510, 38), "灵兽局外成长", _headingStyle);
+
+        for (int node = 0; node < 3; node++)
+        {
+            int level = MetaProgress.NodeLevel(fate, node);
+            int cost = MetaProgress.NodeCost(node, level);
+            bool unlocked = MetaProgress.NodeUnlocked(fate, node);
+            bool active = unlocked && level < 3 && MetaProgress.Data.Souls >= cost;
+            string state = level >= 3 ? "已满" : !unlocked ? "需先解锁上一路符" : active ? $"升级 · {cost}" : $"魂魄不足 · {cost}";
+            Rect row = new Rect(95, 275 + node * 92, 500, 76);
+            DrawPanel(row, new Color(.93f, .93f, .90f, 1f));
+            GUI.Label(new Rect(row.x + 14, row.y + 8, 260, 28),
+                $"{MetaProgress.NodeName(node)} · {level}/3", _leftStyle);
+            GUI.Label(new Rect(row.x + 14, row.y + 37, 300, 24), MetaProgress.NodeDescription(node), _smallStyle);
+            GUI.enabled = active;
+            if (InkButton(new Rect(row.x + 345, row.y + 15, 140, 44), state)) TryUpgradeMetaNode(node);
+            GUI.enabled = true;
+        }
+
+        for (int stat = 0; stat < 4; stat++)
+        {
+            int value = MetaProgress.GrowthValue(fate, stat);
+            int steps = (value - MetaProgress.GrowthBase(stat)) / MetaProgress.GrowthStep(stat);
+            bool maxed = steps >= 20;
+            bool active = !maxed && MetaProgress.Data.Souls >= 50;
+            Rect row = new Rect(685, 270 + stat * 65, 500, 52);
+            GUI.Label(new Rect(row.x, row.y + 4, 290, 25),
+                $"{MetaProgress.GrowthName(stat)}  {value} · {steps}/20", _leftStyle);
+            GUI.enabled = active;
+            if (InkButton(new Rect(row.x + 335, row.y, 150, 42), maxed ? "已满" : "升级 · 50"))
+                TryUpgradeMetaGrowth(stat);
+            GUI.enabled = true;
+        }
+        GUI.Label(new Rect(685, 545, 500, 30), "每只本命独立保存一棵符箓树和成长数值。", _smallStyle);
+        if (InkButton(new Rect(565, 635, 150, 44), "返回主页")) _screen = Screen.Menu;
     }
 
     private void DrawUpgrade()

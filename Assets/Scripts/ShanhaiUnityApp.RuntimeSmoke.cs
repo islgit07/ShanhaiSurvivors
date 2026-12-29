@@ -34,6 +34,8 @@ public sealed partial class ShanhaiUnityApp
     /// </summary>
     private IEnumerator RunMigrationRuntimeSmoke()
     {
+        MetaProgress.PersistenceEnabled = false;
+        MetaProgress.ResetForSmoke();
         string logDir = Path.Combine(Directory.GetCurrentDirectory(), "Logs");
         Directory.CreateDirectory(logDir);
         var checks = new List<RuntimeCheck>();
@@ -51,6 +53,15 @@ public sealed partial class ShanhaiUnityApp
         Check("spirit_select_opens", _screen == Screen.SpiritSelect);
         yield return Capture(logDir, "runtime-spirits.png");
         Check("spirit_select_screenshot", CaptureExists(logDir, "runtime-spirits.png"));
+
+        MetaProgress.Data.Souls = 200;
+        bool nodeUpgrade = MetaProgress.TryUpgradeNode("taotie", 0);
+        bool growthUpgrade = MetaProgress.TryUpgradeGrowth("taotie", 2);
+        Check("meta_talisman_and_growth_upgrade", nodeUpgrade && growthUpgrade
+            && MetaProgress.NodeLevel("taotie", 0) == 1
+            && MetaProgress.GrowthValue("taotie", 2) == MetaProgress.GrowthBase(2) + MetaProgress.GrowthStep(2),
+            $"souls={MetaProgress.Data.Souls} node={MetaProgress.NodeLevel("taotie", 0)} attack={MetaProgress.GrowthValue("taotie", 2)}");
+        MetaProgress.ResetForSmoke();
 
         yield return BeginRun("taotie");
         yield return new WaitForSecondsRealtime(0.9f);
@@ -102,6 +113,12 @@ public sealed partial class ShanhaiUnityApp
         OpenDialogue();
         yield return null;
         Check("merchant_dialogue_opens", _screen == Screen.Dialogue);
+        _souls = 100;
+        _hp = CurrentMaxHp() - 1;
+        bool bought = BuyMerchantGood(0);
+        Check("merchant_purchase_applies_and_marks_stock", bought && _merchantPurchased[0]
+            && _hp == CurrentMaxHp() && _souls == 85,
+            $"bought={bought} hp={_hp} souls={_souls}");
         yield return Capture(logDir, "runtime-dialogue.png");
         CloseDialogue();
         Check("merchant_dialogue_closes", _screen == Screen.Game);
@@ -199,6 +216,8 @@ public sealed partial class ShanhaiUnityApp
         File.WriteAllText(Path.Combine(logDir, "migration-runtime.json"),
             JsonUtility.ToJson(report, true), new UTF8Encoding(false));
         Debug.Log($"[SHANHAI-RUNTIME] {report.result} {passed}/{checks.Count} at {UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
+        MetaProgress.ResetForSmoke();
+        MetaProgress.PersistenceEnabled = true;
         Application.Quit(passed == checks.Count ? 0 : 1);
     }
 

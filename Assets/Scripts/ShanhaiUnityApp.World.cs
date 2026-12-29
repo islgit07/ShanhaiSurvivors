@@ -263,7 +263,7 @@ public sealed partial class ShanhaiUnityApp
     {
         if (_player == null || _playerDead) return;
         if (input.sqrMagnitude > 1f) input.Normalize();
-        float speed = ShanhaiRules.MasterMoveSpeed;
+        float speed = CurrentMoveSpeed();
         if (_chillTimer > 0f) speed *= ShanhaiRules.ChillSpeedMul;
         speed *= ZoneSpeedMultiplier(_player.transform.position, input);
         Vector2 p = _player.transform.position;
