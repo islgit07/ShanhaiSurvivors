@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Shanhai;
 using UnityEngine;
 
 public sealed partial class ShanhaiUnityApp
@@ -17,7 +18,14 @@ public sealed partial class ShanhaiUnityApp
         _sfxSource = root.AddComponent<AudioSource>();
         _sfxSource.playOnAwake = false;
         _sfxSource.volume = .65f;
+        ApplyAudioVolumes();
         PlayMusic("hearth");
+    }
+
+    private void ApplyAudioVolumes()
+    {
+        if (_musicSource != null) _musicSource.volume = .38f * UnitySettings.Master * UnitySettings.Music;
+        if (_sfxSource != null) _sfxSource.volume = .75f * UnitySettings.Master * UnitySettings.Effects;
     }
 
     private AudioClip LoadAudio(string id)

@@ -15,6 +15,7 @@ public sealed partial class ShanhaiUnityApp
 
         UpdateZones(dt);
         MovePlayer(dt);
+        UpdateMerchantMotion(dt);
         UpdateChests(dt);
         UpdateCampfireInteraction(dt);
         if (_screen != Screen.Game) return;

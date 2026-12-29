@@ -114,7 +114,9 @@ public sealed partial class ShanhaiUnityApp
         _campfireEmber = ember.gameObject;
         _campfireEmber.SetActive(false);
 
-        _merchant = CreateMarker("Merchant", new Vector2(2.4f, .6f), new Color(.42f, .42f, .40f, 1f), .46f, 4);
+        _merchantHome = new Vector2(2.4f, .6f);
+        _merchant = CreateMarker("Merchant", _merchantHome, new Color(.42f, .42f, .40f, 1f), .46f, 4);
+        BeginMerchantArrival();
         _player = CreateMarker("Player", new Vector2(0f, 1.5f), Ink, .44f, 6);
         SpriteRenderer playerCore = Sprite(_player.transform, Paper, true, 7);
         playerCore.transform.localScale = Vector3.one * .55f;
@@ -322,7 +324,43 @@ public sealed partial class ShanhaiUnityApp
     {
         _campfireLit = lit;
         if (_campfireEmber != null) _campfireEmber.SetActive(lit);
-        if (_merchant != null) _merchant.SetActive(!lit);
+        if (_merchant != null)
+        {
+            if (lit)
+            {
+                _merchantArriving = false;
+                _merchant.SetActive(false);
+            }
+            else BeginMerchantArrival();
+        }
+    }
+
+    private void BeginMerchantArrival()
+    {
+        if (_merchant == null) return;
+        Vector2 direction = new Vector2(.96f, -.28f).normalized;
+        _merchant.transform.position = new Vector3(
+            _merchantHome.x + direction.x * 14.5f,
+            _merchantHome.y + direction.y * 14.5f, 0f);
+        _merchant.SetActive(true);
+        _merchantArriving = true;
+    }
+
+    private void UpdateMerchantMotion(float dt)
+    {
+        if (!_merchantArriving || _merchant == null || !_merchant.activeSelf) return;
+        Vector2 current = _merchant.transform.position;
+        Vector2 delta = _merchantHome - current;
+        float distance = delta.magnitude;
+        if (distance <= .08f)
+        {
+            _merchant.transform.position = new Vector3(_merchantHome.x, _merchantHome.y, 0f);
+            _merchantArriving = false;
+            return;
+        }
+        float speed = distance < 2.2f ? Mathf.Lerp(2.5f, 12f, distance / 2.2f) : 12f;
+        current += delta / distance * speed * dt;
+        _merchant.transform.position = new Vector3(current.x, current.y, 0f);
     }
 
     private GameObject CreateMarker(string name, Vector2 position, Color color, float scale, int order)

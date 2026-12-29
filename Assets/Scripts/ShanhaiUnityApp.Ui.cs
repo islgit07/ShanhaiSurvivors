@@ -36,11 +36,37 @@ public sealed partial class ShanhaiUnityApp
     private void DrawSettings()
     {
         GUI.color = Color.white;
-        DrawPanel(new Rect(330, 170, 620, 380), new Color(.955f, .955f, .94f, .99f));
-        GUI.Label(new Rect(330, 205, 620, 58), "设置", _headingStyle);
-        GUI.Label(new Rect(390, 300, 500, 82),
-            "黑白水墨模式已开启\n键盘：WASD 移动 · E 交互 · ESC 暂停\n黑夜在篝火旁按住 E 三秒，可祈祷天亮", _bodyStyle);
-        if (InkButton(new Rect(565, 455, 150, 50), "返回")) _screen = Screen.Menu;
+        DrawPanel(new Rect(275, 110, 730, 500), new Color(.955f, .955f, .94f, .99f));
+        GUI.Label(new Rect(275, 140, 730, 58), "设置", _headingStyle);
+        GUI.Label(new Rect(340, 215, 240, 28), "主音量", _leftStyle);
+        GUI.Label(new Rect(340, 285, 240, 28), "音乐音量", _leftStyle);
+        GUI.Label(new Rect(340, 355, 240, 28), "音效音量", _leftStyle);
+        if (_settingsMaster < 0f)
+        {
+            _settingsMaster = UnitySettings.Master;
+            _settingsMusic = UnitySettings.Music;
+            _settingsEffects = UnitySettings.Effects;
+        }
+        float master = GUI.HorizontalSlider(new Rect(540, 220, 300, 24), _settingsMaster, 0f, 1f);
+        float music = GUI.HorizontalSlider(new Rect(540, 290, 300, 24), _settingsMusic, 0f, 1f);
+        float effects = GUI.HorizontalSlider(new Rect(540, 360, 300, 24), _settingsEffects, 0f, 1f);
+        GUI.Label(new Rect(855, 215, 80, 28), $"{master * 100f:0}%", _smallStyle);
+        GUI.Label(new Rect(855, 285, 80, 28), $"{music * 100f:0}%", _smallStyle);
+        GUI.Label(new Rect(855, 355, 80, 28), $"{effects * 100f:0}%", _smallStyle);
+        if (!Mathf.Approximately(master, _settingsMaster)) { _settingsMaster = master; UnitySettings.SetMaster(master); ApplyAudioVolumes(); }
+        if (!Mathf.Approximately(music, _settingsMusic)) { _settingsMusic = music; UnitySettings.SetMusic(music); ApplyAudioVolumes(); }
+        if (!Mathf.Approximately(effects, _settingsEffects)) { _settingsEffects = effects; UnitySettings.SetEffects(effects); ApplyAudioVolumes(); }
+
+        GUI.Label(new Rect(340, 425, 240, 28), "窗口模式", _leftStyle);
+        string[] modes = { "窗口", "最大化", "全屏" };
+        if (InkButton(new Rect(540, 420, 300, 42), modes[UnitySettings.WindowMode]))
+            UnitySettings.SetWindowMode((UnitySettings.WindowMode + 1) % modes.Length);
+        GUI.Label(new Rect(340, 475, 240, 28), "分辨率", _leftStyle);
+        Vector2Int resolution = UnitySettings.Resolutions[UnitySettings.ResolutionIndex];
+        if (InkButton(new Rect(540, 470, 300, 42), $"{resolution.x}×{resolution.y}"))
+            UnitySettings.SetResolution((UnitySettings.ResolutionIndex + 1) % UnitySettings.Resolutions.Length);
+        GUI.Label(new Rect(340, 530, 500, 24), "设置会立即生效并保存到本机。", _smallStyle);
+        if (InkButton(new Rect(565, 655, 150, 42), "返回")) _screen = Screen.Menu;
     }
 
     private void DrawSpiritSelect()

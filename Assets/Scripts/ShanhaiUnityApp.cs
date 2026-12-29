@@ -42,6 +42,11 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private Transform _monsterRoot;
     private int _worldSeed;
     private float _runSaveTimer;
+    private Vector2 _merchantHome;
+    private bool _merchantArriving;
+    private float _settingsMaster = -1f;
+    private float _settingsMusic = -1f;
+    private float _settingsEffects = -1f;
     private Screen _screen = Screen.Menu;
     private int _hp = ShanhaiRules.MasterMaxHp;
     private int _souls;
