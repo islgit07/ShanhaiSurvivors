@@ -26,7 +26,9 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private readonly List<SoulRuntime> _soulItems = new List<SoulRuntime>();
     private readonly List<CompanionRuntime> _companions = new List<CompanionRuntime>();
     private readonly List<ShotRuntime> _shots = new List<ShotRuntime>();
+    private readonly List<HazardRuntime> _hazards = new List<HazardRuntime>();
     private readonly List<Obstacle> _obstacles = new List<Obstacle>();
+    private readonly List<ZoneRuntime> _zones = new List<ZoneRuntime>();
     private readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
 
     private NightDirector _director;
@@ -95,6 +97,11 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         public float CharmTimer;
         public float AllyStrikeTimer;
         public float RangedCooldown;
+        public float SpecialTimer;
+        public float SpeedBuffTimer;
+        public float SpeedBuffMul = 1f;
+        public Vector2 LockedDirection;
+        public int SpecialPhase;
         public GameObject Object;
         public SpriteRenderer Renderer;
     }
@@ -120,6 +127,28 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     {
         public Vector2 Target;
         public float Time;
+        public GameObject Object;
+    }
+
+    private sealed class HazardRuntime
+    {
+        public Vector2 Pos;
+        public float Radius;
+        public float Time;
+        public float Tick;
+        public GameObject Object;
+    }
+
+    private enum ZoneKind { Mud, Spring, Thorns, Wind }
+
+    private sealed class ZoneRuntime
+    {
+        public ZoneKind Kind;
+        public Vector2 Pos;
+        public float Radius;
+        public float Length;
+        public Vector2 WindDir;
+        public float Tick;
         public GameObject Object;
     }
 

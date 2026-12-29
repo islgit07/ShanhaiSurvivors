@@ -96,6 +96,8 @@ public sealed partial class ShanhaiUnityApp
             _obstacles.Add(new Obstacle { Pos = p, Radius = radius });
         }
 
+        BuildZones(rng);
+
         _campfire = CreateMarker("Campfire", Vector2.zero, new Color(.12f, .12f, .11f, 1f), CampfireBaseScale, 5);
         SpriteRenderer halo = Sprite(_campfire.transform, new Color(.98f, .98f, .97f, .70f), true, 4);
         halo.transform.localScale = Vector3.one * .54f;
@@ -131,6 +133,8 @@ public sealed partial class ShanhaiUnityApp
         _soulItems.Clear();
         _companions.Clear();
         _shots.Clear();
+        _hazards.Clear();
+        _zones.Clear();
         _obstacles.Clear();
         if (_worldRoot != null)
         {
@@ -146,6 +150,73 @@ public sealed partial class ShanhaiUnityApp
 
     private static float Range(System.Random rng, float min, float max) =>
         min + (float)rng.NextDouble() * (max - min);
+
+    private void BuildZones(System.Random rng)
+    {
+        ZoneKind[] kinds = { ZoneKind.Mud, ZoneKind.Spring, ZoneKind.Thorns, ZoneKind.Wind, ZoneKind.Mud };
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            Vector2 pos = Vector2.zero;
+            bool found = false;
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                Vector2 candidate = new Vector2(Range(rng, -21f, 21f), Range(rng, -21f, 21f));
+                if (candidate.magnitude < 7f || !IsSpawnSpotFree(candidate, 2.2f)) continue;
+                pos = candidate;
+                found = true;
+                break;
+            }
+            if (!found) continue;
+            float radius = kinds[i] == ZoneKind.Wind ? 1.4f : Range(rng, 1.2f, 2f);
+            float length = kinds[i] == ZoneKind.Wind ? Range(rng, 5f, 8f) : 0f;
+            float angle = kinds[i] == ZoneKind.Wind ? Range(rng, 0f, Mathf.PI * 2f) : 0f;
+            Color color = kinds[i] switch
+            {
+                ZoneKind.Mud => new Color(.36f, .36f, .34f, .20f),
+                ZoneKind.Spring => new Color(.68f, .72f, .70f, .28f),
+                ZoneKind.Thorns => new Color(.18f, .18f, .16f, .24f),
+                _ => new Color(.55f, .58f, .58f, .17f),
+            };
+            SpriteRenderer visual = Sprite(_worldRoot.transform, color, kinds[i] != ZoneKind.Wind, -1);
+            visual.name = $"Zone_{kinds[i]}";
+            visual.transform.position = new Vector3(pos.x, pos.y, .15f);
+            visual.transform.localScale = kinds[i] == ZoneKind.Wind
+                ? new Vector3(length, radius * 2f, 1f)
+                : Vector3.one * radius * 2f;
+            if (kinds[i] == ZoneKind.Wind) visual.transform.rotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg);
+            _zones.Add(new ZoneRuntime
+            {
+                Kind = kinds[i], Pos = pos, Radius = radius, Length = length,
+                WindDir = kinds[i] == ZoneKind.Wind ? new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) : Vector2.zero,
+                Tick = 0f, Object = visual.gameObject,
+            });
+        }
+    }
+
+    private bool ZoneContains(ZoneRuntime zone, Vector2 position)
+    {
+        if (zone.Kind != ZoneKind.Wind)
+            return (position - zone.Pos).sqrMagnitude <= zone.Radius * zone.Radius;
+        Vector2 local = position - zone.Pos;
+        float along = Vector2.Dot(local, zone.WindDir);
+        float across = Mathf.Abs(Vector2.Dot(local, new Vector2(-zone.WindDir.y, zone.WindDir.x)));
+        return Mathf.Abs(along) <= zone.Length * .5f && across <= zone.Radius;
+    }
+
+    private float ZoneSpeedMultiplier(Vector2 position, Vector2 movement)
+    {
+        float multiplier = 1f;
+        for (int i = 0; i < _zones.Count; i++)
+        {
+            ZoneRuntime zone = _zones[i];
+            if (!ZoneContains(zone, position)) continue;
+            if (zone.Kind == ZoneKind.Mud) multiplier *= ShanhaiRules.MudSpeedMul;
+            if (zone.Kind == ZoneKind.Wind && movement.sqrMagnitude > .001f)
+                multiplier *= Vector2.Dot(movement.normalized, zone.WindDir) >= 0f
+                    ? ShanhaiRules.WindSpeedMul : 1f / ShanhaiRules.WindSpeedMul;
+        }
+        return multiplier;
+    }
 
     private void MovePlayer(float dt)
     {
@@ -164,6 +235,7 @@ public sealed partial class ShanhaiUnityApp
         if (input.sqrMagnitude > 1f) input.Normalize();
         float speed = ShanhaiRules.MasterMoveSpeed;
         if (_chillTimer > 0f) speed *= ShanhaiRules.ChillSpeedMul;
+        speed *= ZoneSpeedMultiplier(_player.transform.position, input);
         Vector2 p = _player.transform.position;
         p += input * (speed * dt);
         ResolveObstacles(ref p, ShanhaiRules.MasterBodyRadius);

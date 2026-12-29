@@ -60,6 +60,13 @@ public sealed partial class ShanhaiUnityApp
             && _campfire != null && _merchant != null && _campfireLit == false,
             $"roster={_roster.Count} companions={_companions.Count} obstacles={_obstacles.Count}");
         Check("world_has_ink_obstacles", _obstacles.Count >= 40, $"obstacles={_obstacles.Count}");
+        Check("world_has_effect_zones", _zones.Count >= 4, $"zones={_zones.Count}");
+        SpawnMonster(ShanhaiRules.ZhengKind, 3, (Vector2)_player.transform.position + new Vector2(3f, 0f));
+        MonsterRuntime zheng = _monsters[_monsters.Count - 1];
+        UpdateMonsters(0.016f);
+        Check("zheng_enters_charge_phase", zheng.SpecialPhase == 1, $"phase={zheng.SpecialPhase}");
+        zheng.Dead = true;
+        CleanupDeadMonsters();
         yield return Capture(logDir, "runtime-day.png");
         Check("day_screenshot", CaptureExists(logDir, "runtime-day.png"));
 

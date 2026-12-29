@@ -13,12 +13,14 @@ public sealed partial class ShanhaiUnityApp
         TickStatuses(dt);
         if (_playerDead) return;
 
+        UpdateZones(dt);
         MovePlayer(dt);
         UpdateCampfireInteraction(dt);
         if (_screen != Screen.Game) return;
         UpdateCampfireVisual(dt);
         UpdateWarnings(dt);
         UpdateShots(dt);
+        UpdateHazards(dt);
         UpdateMonsters(dt);
         if (_screen != Screen.Game) return;
         UpdateCompanions(dt);
@@ -137,12 +139,42 @@ public sealed partial class ShanhaiUnityApp
         if (_poisonTick <= 0f) _poisonTick = 1.5f;
     }
 
+    private void UpdateZones(float dt)
+    {
+        if (_player == null) return;
+        Vector2 playerPos = _player.transform.position;
+        for (int i = 0; i < _zones.Count; i++)
+        {
+            ZoneRuntime zone = _zones[i];
+            if (!ZoneContains(zone, playerPos))
+            {
+                zone.Tick = Mathf.Max(0f, zone.Tick - dt);
+                continue;
+            }
+            zone.Tick -= dt;
+            if (zone.Tick > 0f) continue;
+            if (zone.Kind == ZoneKind.Spring)
+            {
+                HealPlayer(1);
+                zone.Tick = ShanhaiRules.SpringHealInterval;
+            }
+            else if (zone.Kind == ZoneKind.Thorns)
+            {
+                DamagePlayer(ShanhaiRules.ThornsDamage);
+                zone.Tick = ShanhaiRules.ThornsInterval;
+                if (_screen != Screen.Game) return;
+            }
+            else
+            {
+                zone.Tick = .25f;
+            }
+        }
+    }
+
     private bool SpawnWarning(int index)
     {
         if (_player == null) return false;
         int kind = ShanhaiRules.KindForWave(_director.Wave, index);
-        // 本里程碑先接回四类基础怪；狰及之后的六种特殊技能尚未迁入。
-        if (kind > ShanhaiRules.SlowKind) kind %= 4;
 
         Vector2 playerPos = _player.transform.position;
         Vector2 pos = playerPos;
@@ -200,6 +232,12 @@ public sealed partial class ShanhaiUnityApp
             ShanhaiRules.ArmorKind => .43f,
             ShanhaiRules.RangedKind => .35f,
             ShanhaiRules.SlowKind => .39f,
+            ShanhaiRules.ZhengKind => .43f,
+            ShanhaiRules.QinyuanKind => .32f,
+            ShanhaiRules.BifangKind => .42f,
+            ShanhaiRules.MengjiKind => .38f,
+            ShanhaiRules.ZiyuKind => .45f,
+            ShanhaiRules.ZhujianKind => .46f,
             _ => .36f,
         };
         GameObject obj = CreateMarker("Monster", pos, MonsterColor(kind), scale, 4);
@@ -210,6 +248,8 @@ public sealed partial class ShanhaiUnityApp
             Hp = hp,
             Armor = kind == ShanhaiRules.ArmorKind ? ShanhaiRules.MonsterArmor : 0,
             RangedCooldown = ShanhaiRules.RangedCooldown * .5f,
+            SpecialTimer = kind == ShanhaiRules.MengjiKind ? .1f : 0f,
+            SpecialPhase = kind == ShanhaiRules.MengjiKind ? 1 : 0,
             Object = obj,
             Renderer = obj.GetComponent<SpriteRenderer>(),
         };
@@ -223,6 +263,12 @@ public sealed partial class ShanhaiUnityApp
             ShanhaiRules.ArmorKind => new Color(.91f, .78f, .58f, 1f),
             ShanhaiRules.RangedKind => new Color(1f, .60f, .76f, 1f),
             ShanhaiRules.SlowKind => new Color(.55f, .85f, 1f, 1f),
+            ShanhaiRules.ZhengKind => new Color(.95f, .46f, .36f, 1f),
+            ShanhaiRules.QinyuanKind => new Color(.72f, .42f, .92f, 1f),
+            ShanhaiRules.BifangKind => new Color(1f, .52f, .28f, 1f),
+            ShanhaiRules.MengjiKind => new Color(.78f, .78f, .84f, 1f),
+            ShanhaiRules.ZiyuKind => new Color(.98f, .84f, .40f, 1f),
+            ShanhaiRules.ZhujianKind => new Color(.82f, .50f, .78f, 1f),
             _ => new Color(.18f, .18f, .17f, 1f),
         };
     }
@@ -243,6 +289,11 @@ public sealed partial class ShanhaiUnityApp
             MonsterRuntime monster = _monsters[i];
             if (monster.Dead) continue;
             if (monster.BlindTimer > 0f) monster.BlindTimer = Mathf.Max(0f, monster.BlindTimer - dt);
+            if (monster.SpeedBuffTimer > 0f)
+            {
+                monster.SpeedBuffTimer = Mathf.Max(0f, monster.SpeedBuffTimer - dt);
+                if (monster.SpeedBuffTimer <= 0f) monster.SpeedBuffMul = 1f;
+            }
             UpdateMonsterColor(monster);
 
             if (monster.CharmTimer > 0f)
@@ -254,7 +305,12 @@ public sealed partial class ShanhaiUnityApp
 
             Vector2 toPlayer = playerPos - monster.Pos;
             float dist = toPlayer.magnitude;
-            if (monster.Kind == ShanhaiRules.RangedKind)
+            bool specialMovement = TrySpecialMonster(monster, dt, toPlayer, dist);
+            if (specialMovement)
+            {
+                SetMonsterPos(monster, monster.Pos);
+            }
+            else if (monster.Kind == ShanhaiRules.RangedKind)
             {
                 monster.RangedCooldown = Mathf.Max(0f, monster.RangedCooldown - dt);
                 if (dist <= ShanhaiRules.RangedReach)
@@ -277,7 +333,8 @@ public sealed partial class ShanhaiUnityApp
             }
 
             if (monster.Dead) continue;
-            if (monster.Kind == ShanhaiRules.RangedKind || monster.BlindTimer > 0f) continue;
+            if (monster.Kind == ShanhaiRules.RangedKind || monster.Kind == ShanhaiRules.ZiyuKind ||
+                monster.BlindTimer > 0f) continue;
             if ((monster.Pos - playerPos).sqrMagnitude > .72f * .72f) continue;
             if (monster.Kind == ShanhaiRules.SlowKind) ApplyChill();
             if (monster.Kind == ShanhaiRules.QinyuanKind) ApplyPoison();
@@ -286,10 +343,102 @@ public sealed partial class ShanhaiUnityApp
         }
     }
 
+    private bool TrySpecialMonster(MonsterRuntime monster, float dt, Vector2 toPlayer, float dist)
+    {
+        if (monster.BlindTimer > 0f) return false;
+        switch (monster.Kind)
+        {
+            case ShanhaiRules.ZhengKind:
+                if (monster.SpecialPhase == 0 && monster.SpecialTimer <= 0f && dist <= ShanhaiRules.DashTriggerRange)
+                {
+                    monster.SpecialPhase = 1;
+                    monster.SpecialTimer = ShanhaiRules.DashChargeTime;
+                    return true;
+                }
+                if (monster.SpecialPhase == 1)
+                {
+                    monster.SpecialTimer -= dt;
+                    if (monster.SpecialTimer <= 0f)
+                    {
+                        monster.SpecialPhase = 2;
+                        monster.SpecialTimer = ShanhaiRules.DashDuration;
+                        monster.LockedDirection = toPlayer.sqrMagnitude > .001f ? toPlayer.normalized : Vector2.right;
+                    }
+                    return true;
+                }
+                if (monster.SpecialPhase == 2)
+                {
+                    monster.SpecialTimer -= dt;
+                    monster.Pos += monster.LockedDirection * (ShanhaiRules.DashSpeed * monster.SpeedBuffMul * dt);
+                    ResolveObstacles(ref monster.Pos, .3f);
+                    if (monster.SpecialTimer <= 0f)
+                    {
+                        monster.SpecialPhase = 0;
+                        monster.SpecialTimer = ShanhaiRules.DashCooldown;
+                    }
+                    return true;
+                }
+                break;
+            case ShanhaiRules.MengjiKind:
+                if (monster.SpecialPhase == 1)
+                {
+                    if (dist <= ShanhaiRules.LurkTriggerRange)
+                    {
+                        monster.SpecialPhase = 2;
+                        monster.SpecialTimer = ShanhaiRules.DashDuration;
+                        monster.LockedDirection = toPlayer.sqrMagnitude > .001f ? toPlayer.normalized : Vector2.right;
+                    }
+                    return true;
+                }
+                if (monster.SpecialPhase == 2)
+                {
+                    monster.SpecialTimer -= dt;
+                    monster.Pos += monster.LockedDirection * (ShanhaiRules.DashSpeed * monster.SpeedBuffMul * dt);
+                    ResolveObstacles(ref monster.Pos, .3f);
+                    if (monster.SpecialTimer <= 0f) monster.SpecialPhase = 0;
+                    return true;
+                }
+                break;
+            case ShanhaiRules.ZiyuKind:
+                monster.SpecialTimer -= dt;
+                if (monster.SpecialTimer <= 0f)
+                {
+                    monster.SpecialTimer = ShanhaiRules.HornInterval;
+                    for (int i = 0; i < _monsters.Count; i++)
+                    {
+                        MonsterRuntime other = _monsters[i];
+                        if (other == monster || other.Dead) continue;
+                        if ((other.Pos - monster.Pos).sqrMagnitude > ShanhaiRules.HornRadius * ShanhaiRules.HornRadius) continue;
+                        other.SpeedBuffMul = ShanhaiRules.HornSpeedMul;
+                        other.SpeedBuffTimer = ShanhaiRules.HornBuffDuration;
+                    }
+                }
+                break;
+            case ShanhaiRules.ZhujianKind:
+                monster.SpecialTimer -= dt;
+                if (monster.SpecialTimer <= 0f && dist <= ShanhaiRules.RoarRadius)
+                {
+                    monster.SpecialTimer = ShanhaiRules.RoarInterval;
+                    Vector2 push = toPlayer.sqrMagnitude > .001f ? toPlayer.normalized : Vector2.right;
+                    Vector2 playerPos = _player.transform.position;
+                    playerPos += push * ShanhaiRules.RoarKnockback;
+                    ResolveObstacles(ref playerPos, ShanhaiRules.MasterBodyRadius);
+                    playerPos.x = Mathf.Clamp(playerPos.x, -WorldHalf + ShanhaiRules.MasterBodyRadius, WorldHalf - ShanhaiRules.MasterBodyRadius);
+                    playerPos.y = Mathf.Clamp(playerPos.y, -WorldHalf + ShanhaiRules.MasterBodyRadius, WorldHalf - ShanhaiRules.MasterBodyRadius);
+                    _player.transform.position = new Vector3(playerPos.x, playerPos.y, 0f);
+                }
+                break;
+        }
+        return false;
+    }
+
     private void MoveMonsterToward(MonsterRuntime monster, Vector2 direction, float dist, float dt)
     {
         if (dist > .0001f && direction.sqrMagnitude > .0001f)
-            monster.Pos += direction.normalized * (ShanhaiRules.MonsterMoveSpeed * dt);
+        {
+            float zoneSpeed = ZoneSpeedMultiplier(monster.Pos, direction);
+            monster.Pos += direction.normalized * (ShanhaiRules.MonsterMoveSpeed * monster.SpeedBuffMul * zoneSpeed * dt);
+        }
         ResolveObstacles(ref monster.Pos, .30f);
         monster.Pos.x = Mathf.Clamp(monster.Pos.x, -WorldHalf + .3f, WorldHalf - .3f);
         monster.Pos.y = Mathf.Clamp(monster.Pos.y, -WorldHalf + .3f, WorldHalf - .3f);
@@ -306,7 +455,13 @@ public sealed partial class ShanhaiUnityApp
     private void UpdateMonsterColor(MonsterRuntime monster)
     {
         if (monster.Renderer == null) return;
-        Color color = Color.white;
+        Color color = MonsterColor(monster.Kind);
+        if (monster.SpecialPhase == 1 && monster.Kind == ShanhaiRules.ZhengKind)
+            color = new Color(1f, .62f, .32f, 1f);
+        else if (monster.SpecialPhase == 1 && monster.Kind == ShanhaiRules.MengjiKind)
+            color = new Color(.55f, .60f, .68f, .45f);
+        else if (monster.SpeedBuffTimer > 0f)
+            color = Color.Lerp(color, new Color(1f, .85f, .40f, 1f), .55f);
         if (monster.CharmTimer > 0f) color = new Color(.78f, .86f, .68f, .95f);
         else if (monster.BlindTimer > 0f) color = new Color(.60f, .60f, .60f, .50f);
         monster.Renderer.color = color;
@@ -393,11 +548,57 @@ public sealed partial class ShanhaiUnityApp
         _shots.Clear();
     }
 
+    private void SpawnFireZone(Vector2 pos)
+    {
+        GameObject marker = CreateMarker("BifangFireZone", pos, new Color(.76f, .20f, .12f, .48f), ShanhaiRules.FireZoneRadius * 2f, 2);
+        _hazards.Add(new HazardRuntime
+        {
+            Pos = pos,
+            Radius = ShanhaiRules.FireZoneRadius,
+            Time = ShanhaiRules.FireZoneDuration,
+            Tick = 0f,
+            Object = marker,
+        });
+    }
+
+    private void UpdateHazards(float dt)
+    {
+        Vector2 playerPos = _player.transform.position;
+        for (int i = _hazards.Count - 1; i >= 0; i--)
+        {
+            HazardRuntime hazard = _hazards[i];
+            hazard.Time -= dt;
+            hazard.Tick -= dt;
+            if (hazard.Object != null)
+            {
+                SpriteRenderer renderer = hazard.Object.GetComponent<SpriteRenderer>();
+                Color color = new Color(.76f, .20f, .12f, .30f + .20f * Mathf.Abs(Mathf.Sin(Time.time * 8f)));
+                renderer.color = color;
+            }
+            if (hazard.Tick <= 0f && (playerPos - hazard.Pos).sqrMagnitude <= hazard.Radius * hazard.Radius)
+            {
+                hazard.Tick = ShanhaiRules.FireZoneTickInterval;
+                DamagePlayer(ShanhaiRules.FireZoneDamage);
+                if (_screen != Screen.Game) return;
+            }
+            if (hazard.Time > 0f) continue;
+            if (hazard.Object != null) Destroy(hazard.Object);
+            _hazards.RemoveAt(i);
+        }
+    }
+
     private void ClearWarnings()
     {
         for (int i = 0; i < _warnings.Count; i++)
             if (_warnings[i].Object != null) Destroy(_warnings[i].Object);
         _warnings.Clear();
+    }
+
+    private void ClearHazards()
+    {
+        for (int i = 0; i < _hazards.Count; i++)
+            if (_hazards[i].Object != null) Destroy(_hazards[i].Object);
+        _hazards.Clear();
     }
 
     private bool DamageMonster(MonsterRuntime monster, int amount, int sourceCompanionKey)
@@ -421,6 +622,7 @@ public sealed partial class ShanhaiUnityApp
         if (monster.Dead) return;
         monster.Dead = true;
         if (monster.Object != null) monster.Object.SetActive(false);
+        if (monster.Kind == ShanhaiRules.BifangKind) SpawnFireZone(monster.Pos);
         SpawnSoul(monster.Pos);
         _level.AddXp(ShanhaiRules.LevelXpPerKill, out int levelsGained);
         _pendingOffers += levelsGained;
@@ -499,6 +701,7 @@ public sealed partial class ShanhaiUnityApp
     {
         ClearWarnings();
         ClearShots();
+        ClearHazards();
         SetCampfireLit(false);
         _prayTime = 0f;
         DissolveMonstersToSouls();

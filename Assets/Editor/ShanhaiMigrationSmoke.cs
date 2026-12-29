@@ -57,6 +57,14 @@ public static class ShanhaiMigrationSmoke
         CheckThat("kind_unlocks_use_original_thresholds", ShanhaiRules.AvailableKinds(1) == 1
             && ShanhaiRules.AvailableKinds(2) == 2 && ShanhaiRules.AvailableKinds(4) == 4
             && ShanhaiRules.AvailableKinds(6) == 5 && ShanhaiRules.AvailableKinds(16) == 10);
+        CheckThat("high_tier_kind_pattern_reaches_all_six", ShanhaiRules.KindForWave(16, 7) >= ShanhaiRules.ZhengKind
+            && ShanhaiRules.KindForWave(20, 12) <= ShanhaiRules.ZhujianKind);
+        CheckThat("high_tier_skill_values_migrated", ShanhaiRules.DashChargeTime > 0f
+            && ShanhaiRules.FireZoneDuration > 0f && ShanhaiRules.HornSpeedMul > 1f
+            && ShanhaiRules.RoarKnockback > 0f);
+        CheckThat("map_zone_values_migrated", ShanhaiRules.MudSpeedMul < 1f
+            && ShanhaiRules.SpringHealInterval > 0f && ShanhaiRules.ThornsInterval > 0f
+            && ShanhaiRules.WindSpeedMul > 1f);
         CheckThat("monster_hp_growth", ShanhaiRules.MonsterHpForWave(1) == 2
             && ShanhaiRules.MonsterHpForWave(4) == 2 && ShanhaiRules.MonsterHpForWave(7) == 3);
 
