@@ -7,6 +7,15 @@ public sealed partial class ShanhaiUnityApp
     private const float WorldHalf = ShanhaiRules.WorldHalf;
     private const float CampfireBaseScale = 0.62f;
 
+    private enum FormationKind { Ring, Wall, Boulders, Pond }
+
+    private sealed class FormationLayout
+    {
+        public FormationKind Kind;
+        public Vector2 Center;
+        public float Extent;
+    }
+
     private void BuildCamera()
     {
         Camera camera = Camera.main;
@@ -78,32 +87,11 @@ public sealed partial class ShanhaiUnityApp
             wash.transform.localScale = Vector3.one * Range(rng, 1.2f, 2.2f);
         }
 
-        // 可碰撞的焦墨岩石：沿用 PlaneField 的净空、边距、半径和间距口径。
-        for (int attempt = 0; attempt < 1600 && _obstacles.Count < 80; attempt++)
-        {
-            float radius = Range(rng, .6f, 1.3f);
-            Vector2 p = new Vector2(Range(rng, -WorldHalf + 1.5f, WorldHalf - 1.5f),
-                Range(rng, -WorldHalf + 1.5f, WorldHalf - 1.5f));
-            if (p.magnitude < 5f + radius) continue;
-            bool overlaps = false;
-            for (int i = 0; i < _obstacles.Count; i++)
-            {
-                Obstacle other = _obstacles[i];
-                if (Vector2.Distance(p, other.Pos) < radius + other.Radius + 2f)
-                {
-                    overlaps = true;
-                    break;
-                }
-            }
-            if (overlaps) continue;
-
-            Color rockColor = new Color(.52f, .52f, .50f, Range(rng, .58f, .82f));
-            CreateMarker("Rock", p, rockColor, radius * 2f, 2);
-            _obstacles.Add(new Obstacle { Pos = p, Radius = radius });
-        }
-
+        // 先摆 PlaneField 的四种形态，再摆效果区、宝箱和散点。
+        BuildFormations(rng);
         BuildZones(rng);
         BuildChests(rng);
+        ScatterNaturalObstacles(rng);
 
         _campfire = CreateMarker("Campfire", Vector2.zero, new Color(.12f, .12f, .11f, 1f), CampfireBaseScale, 5);
         SpriteRenderer halo = Sprite(_campfire.transform, new Color(.98f, .98f, .97f, .70f), true, 4);
@@ -135,8 +123,246 @@ public sealed partial class ShanhaiUnityApp
         if (Camera.main != null) Camera.main.transform.position = new Vector3(0f, 1.5f, -10f);
     }
 
+    private void BuildFormations(System.Random rng)
+    {
+        var bag = new List<FormationKind>
+        {
+            FormationKind.Ring, FormationKind.Wall, FormationKind.Boulders, FormationKind.Pond,
+        };
+        for (int i = bag.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            FormationKind swap = bag[i];
+            bag[i] = bag[j];
+            bag[j] = swap;
+        }
+        int wanted = 4 + rng.Next(2);
+        if (wanted > bag.Count) bag.Add((FormationKind)rng.Next(4));
+        var layouts = new List<FormationLayout>(wanted);
+
+        for (int index = 0; index < wanted; index++)
+        {
+            FormationKind kind = bag[index];
+            float extent = FormationExtent(kind);
+            float limit = WorldHalf - 1.5f - extent;
+            bool placed = false;
+            for (int attempt = 0; attempt < 1600 && !placed; attempt++)
+            {
+                float relax = attempt < 300 ? 1f : attempt < 700 ? .6f : .3f;
+                Vector2 center = new Vector2(Range(rng, -limit, limit), Range(rng, -limit, limit));
+                if (center.magnitude < 5f + extent + 1f) continue;
+                bool crowded = false;
+                for (int i = 0; i < layouts.Count; i++)
+                {
+                    FormationLayout other = layouts[i];
+                    if (Vector2.Distance(center, other.Center) < (6f + extent + other.Extent) * relax)
+                    {
+                        crowded = true;
+                        break;
+                    }
+                }
+                if (crowded) continue;
+                if (!TryPlaceFormation(kind, center, rng, out List<Obstacle> pieces)) continue;
+                CommitFormation(kind, pieces, index, rng);
+                layouts.Add(new FormationLayout { Kind = kind, Center = center, Extent = extent });
+                placed = true;
+            }
+            if (!placed)
+            {
+                Vector2 fallback = index switch
+                {
+                    0 => new Vector2(0f, 16f),
+                    1 => new Vector2(16f, 0f),
+                    2 => new Vector2(0f, -16f),
+                    _ => new Vector2(-16f, 0f),
+                };
+                if (TryPlaceFormation(kind, fallback, rng, out List<Obstacle> pieces))
+                {
+                    CommitFormation(kind, pieces, index, rng);
+                    layouts.Add(new FormationLayout { Kind = kind, Center = fallback, Extent = extent });
+                }
+            }
+        }
+    }
+
+    private static float FormationExtent(FormationKind kind) => kind switch
+    {
+        FormationKind.Ring => 4.2f,
+        FormationKind.Wall => 8.4f,
+        FormationKind.Boulders => 4f,
+        _ => 3f,
+    };
+
+    private bool TryPlaceFormation(FormationKind kind, Vector2 center, System.Random rng,
+        out List<Obstacle> pieces)
+    {
+        List<Obstacle> staged = new List<Obstacle>();
+        pieces = staged;
+        bool TryStage(Vector2 pos, float radius)
+        {
+            if (!IsMapObstacleSpotFree(pos, radius, 2f, 1f, staged)) return false;
+            staged.Add(new Obstacle { Pos = pos, Radius = radius });
+            return true;
+        }
+
+        switch (kind)
+        {
+            case FormationKind.Ring:
+            {
+                const float ringRadius = 3.4f;
+                const float stoneRadius = .62f;
+                float start = Range(rng, 0f, Mathf.PI * 2f);
+                float openingAngle = 3f / ringRadius;
+                float need = stoneRadius * 2f + 1f + .05f;
+                float step = 2f * Mathf.Asin(Mathf.Min(1f, need / (2f * ringRadius)));
+                for (float angle = openingAngle * .5f;
+                     angle < Mathf.PI * 2f - openingAngle * .5f;
+                     angle += step)
+                {
+                    Vector2 pos = center + new Vector2(Mathf.Cos(start + angle), Mathf.Sin(start + angle)) * ringRadius;
+                    TryStage(pos, stoneRadius);
+                }
+                if (pieces.Count < 6) { pieces.Clear(); return false; }
+                return true;
+            }
+            case FormationKind.Wall:
+            {
+                int count = 4 + rng.Next(3);
+                float angle = Range(rng, 0f, Mathf.PI * 2f);
+                Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                for (int i = 0; i < count; i++)
+                {
+                    if (i == count / 2) continue;
+                    Vector2 pos = center + direction * ((i - (count - 1) * .5f) * 3f);
+                    TryStage(pos, Range(rng, .6f, .9f));
+                }
+                if (pieces.Count < count - 1) { pieces.Clear(); return false; }
+                return true;
+            }
+            case FormationKind.Boulders:
+            {
+                int count = 3 + rng.Next(2);
+                float offset = Range(rng, 0f, Mathf.PI * 2f);
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = offset + Mathf.PI * 2f * i / count;
+                    Vector2 pos = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 2.6f;
+                    TryStage(pos, Range(rng, 1f, 1.3f));
+                }
+                if (pieces.Count < 3) { pieces.Clear(); return false; }
+                return true;
+            }
+            default:
+                return TryStage(center, Range(rng, 2f, 3f));
+        }
+    }
+
+    private void CommitFormation(FormationKind kind, List<Obstacle> pieces, int id, System.Random rng)
+    {
+        bool pond = kind == FormationKind.Pond;
+        Color color = pond
+            ? new Color(.56f, .68f, .70f, .62f)
+            : new Color(.35f, .35f, .33f, Range(rng, .58f, .82f));
+        for (int i = 0; i < pieces.Count; i++)
+        {
+            Obstacle piece = pieces[i];
+            GameObject marker = CreateMarker(pond ? "Pond" : "Rock", piece.Pos, color, piece.Radius * 2f, 2);
+            marker.name = $"Formation_{kind}_{id}_{i}";
+            if (pond)
+            {
+                SpriteRenderer sheen = Sprite(marker.transform, new Color(.9f, .94f, .93f, .24f), true, 3);
+                sheen.transform.localScale = new Vector3(.52f, .16f, 1f);
+                sheen.transform.localPosition = new Vector3(-.15f, .17f, -.02f);
+            }
+            _obstacles.Add(piece);
+        }
+    }
+
+    private void ScatterNaturalObstacles(System.Random rng)
+    {
+        int deadwoodWanted = 6 + rng.Next(5);
+        int deadwoodPlaced = 0;
+        for (int attempt = 0; attempt < 2400 && _obstacles.Count < 80; attempt++)
+        {
+            bool deadwood = deadwoodPlaced < deadwoodWanted;
+            float radius = deadwood ? .7f : Range(rng, .6f, 1.3f);
+            Vector2 pos = new Vector2(Range(rng, -WorldHalf + 1.5f, WorldHalf - 1.5f),
+                Range(rng, -WorldHalf + 1.5f, WorldHalf - 1.5f));
+            if (!IsMapObstacleSpotFree(pos, radius, 2f, 1f, null)) continue;
+            if (IsNearZone(pos, radius + .2f)) continue;
+            bool chestOverlap = false;
+            for (int i = 0; i < _chests.Count; i++)
+                if (Vector2.Distance(pos, _chests[i].Pos) < radius + .9f) { chestOverlap = true; break; }
+            if (chestOverlap) continue;
+            Color color = deadwood
+                ? new Color(.18f, .17f, .15f, .90f)
+                : new Color(.52f, .52f, .50f, Range(rng, .58f, .82f));
+            GameObject marker = CreateMarker(deadwood ? "Deadwood" : "Rock", pos, color, radius * 2f, 2);
+            marker.name = deadwood ? $"Deadwood_{deadwoodPlaced}" : $"ScatteredRock_{attempt}";
+            if (deadwood)
+            {
+                DrawDeadwoodCross(pos);
+                deadwoodPlaced++;
+            }
+            _obstacles.Add(new Obstacle { Pos = pos, Radius = radius });
+        }
+    }
+
+    private bool IsMapObstacleSpotFree(Vector2 pos, float radius, float globalGap,
+        float localGap, List<Obstacle> local)
+    {
+        if (Mathf.Abs(pos.x) > WorldHalf - 1.5f || Mathf.Abs(pos.y) > WorldHalf - 1.5f) return false;
+        if (pos.magnitude < 5f + radius) return false;
+        for (int i = 0; i < _obstacles.Count; i++)
+        {
+            Obstacle other = _obstacles[i];
+            if (Vector2.Distance(pos, other.Pos) < radius + other.Radius + globalGap) return false;
+        }
+        if (local == null) return true;
+        for (int i = 0; i < local.Count; i++)
+            if (Vector2.Distance(pos, local[i].Pos) < radius + local[i].Radius + localGap) return false;
+        return true;
+    }
+
+    private bool IsNearZone(Vector2 position, float pad)
+    {
+        for (int i = 0; i < _zones.Count; i++)
+        {
+            ZoneRuntime zone = _zones[i];
+            if (zone.Kind != ZoneKind.Wind)
+            {
+                if (Vector2.Distance(position, zone.Pos) <= zone.Radius + pad) return true;
+                continue;
+            }
+            Vector2 local = position - zone.Pos;
+            float along = Vector2.Dot(local, zone.WindDir);
+            float across = Mathf.Abs(Vector2.Dot(local, new Vector2(-zone.WindDir.y, zone.WindDir.x)));
+            if (Mathf.Abs(along) <= zone.Length * .5f + pad && across <= zone.Radius + pad) return true;
+        }
+        return false;
+    }
+
+    private void DrawDeadwoodCross(Vector2 position)
+    {
+        LineRenderer slash = Line(_worldRoot.transform, new Color(.08f, .08f, .07f, .72f), .045f, 3);
+        slash.positionCount = 2;
+        slash.SetPositions(new[]
+        {
+            new Vector3(position.x - .34f, position.y - .27f, -.03f),
+            new Vector3(position.x + .34f, position.y + .27f, -.03f),
+        });
+        LineRenderer cross = Line(_worldRoot.transform, new Color(.08f, .08f, .07f, .55f), .035f, 3);
+        cross.positionCount = 2;
+        cross.SetPositions(new[]
+        {
+            new Vector3(position.x - .25f, position.y + .25f, -.03f),
+            new Vector3(position.x + .25f, position.y - .25f, -.03f),
+        });
+    }
+
     private void ClearWorld()
     {
+        ClearFeedback();
         _monsters.Clear();
         _warnings.Clear();
         _soulItems.Clear();
@@ -163,43 +389,111 @@ public sealed partial class ShanhaiUnityApp
 
     private void BuildZones(System.Random rng)
     {
-        ZoneKind[] kinds = { ZoneKind.Mud, ZoneKind.Spring, ZoneKind.Thorns, ZoneKind.Wind, ZoneKind.Mud };
-        for (int i = 0; i < kinds.Length; i++)
+        // Godot PlaneField 的原始配额：泥地 3~5、灵泉 2、荆棘 3~5、疾风带 1~2。
+        // 区域先于散点障碍生成，并且互相留出间距，保证每一类地图玩法都能稳定出现。
+        AddZonesOfKind(ZoneKind.Mud, 3 + rng.Next(3), rng);
+        AddZonesOfKind(ZoneKind.Spring, 2, rng);
+        AddZonesOfKind(ZoneKind.Thorns, 3 + rng.Next(3), rng);
+        AddZonesOfKind(ZoneKind.Wind, 1 + rng.Next(2), rng);
+    }
+
+    private void AddZonesOfKind(ZoneKind kind, int wanted, System.Random rng)
+    {
+        int placed = 0;
+        for (int attempt = 0; attempt < 600 && placed < wanted; attempt++)
         {
             Vector2 pos = Vector2.zero;
             bool found = false;
-            for (int attempt = 0; attempt < 80; attempt++)
+            bool wind = kind == ZoneKind.Wind;
+            float radius = kind switch
             {
-                Vector2 candidate = new Vector2(Range(rng, -21f, 21f), Range(rng, -21f, 21f));
-                if (candidate.magnitude < 7f || !IsSpawnSpotFree(candidate, 2.2f)) continue;
+                ZoneKind.Mud => Range(rng, 2f, 3.5f),
+                ZoneKind.Spring => 1.5f,
+                ZoneKind.Thorns => Range(rng, 1.2f, 2f),
+                _ => 1.25f,
+            };
+            float length = wind ? Range(rng, 8f, 12f) : 0f;
+            float angle = wind ? Range(rng, 0f, Mathf.PI * 2f) : 0f;
+            float extent = radius + length * .5f;
+            float limit = WorldHalf - 1.5f - extent;
+            for (int sample = 0; sample < 80; sample++)
+            {
+                Vector2 candidate = new Vector2(Range(rng, -limit, limit), Range(rng, -limit, limit));
+                if (candidate.magnitude < 5f + extent + .5f) continue;
+                if (!IsSpawnSpotFree(candidate, extent + .4f)) continue;
+                if (ZoneTooClose(candidate, radius, length, .5f)) continue;
                 pos = candidate;
                 found = true;
                 break;
             }
             if (!found) continue;
-            float radius = kinds[i] == ZoneKind.Wind ? 1.4f : Range(rng, 1.2f, 2f);
-            float length = kinds[i] == ZoneKind.Wind ? Range(rng, 5f, 8f) : 0f;
-            float angle = kinds[i] == ZoneKind.Wind ? Range(rng, 0f, Mathf.PI * 2f) : 0f;
-            Color color = kinds[i] switch
+            Color color = kind switch
             {
-                ZoneKind.Mud => new Color(.36f, .36f, .34f, .20f),
-                ZoneKind.Spring => new Color(.68f, .72f, .70f, .28f),
-                ZoneKind.Thorns => new Color(.18f, .18f, .16f, .24f),
-                _ => new Color(.55f, .58f, .58f, .17f),
+                ZoneKind.Mud => new Color(.22f, .22f, .20f, .30f),
+                ZoneKind.Spring => new Color(.68f, .74f, .74f, .34f),
+                ZoneKind.Thorns => new Color(.16f, .16f, .15f, .30f),
+                _ => new Color(.42f, .46f, .48f, .22f),
             };
-            SpriteRenderer visual = Sprite(_worldRoot.transform, color, kinds[i] != ZoneKind.Wind, -1);
-            visual.name = $"Zone_{kinds[i]}";
+            SpriteRenderer visual = Sprite(_worldRoot.transform, color, !wind, -1);
+            visual.name = $"Zone_{kind}_{placed}";
             visual.transform.position = new Vector3(pos.x, pos.y, .15f);
-            visual.transform.localScale = kinds[i] == ZoneKind.Wind
+            visual.transform.localScale = wind
                 ? new Vector3(length, radius * 2f, 1f)
                 : Vector3.one * radius * 2f;
-            if (kinds[i] == ZoneKind.Wind) visual.transform.rotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg);
+            if (wind) visual.transform.rotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg);
+            AddZoneDetails(visual.transform, kind, radius, length);
             _zones.Add(new ZoneRuntime
             {
-                Kind = kinds[i], Pos = pos, Radius = radius, Length = length,
-                WindDir = kinds[i] == ZoneKind.Wind ? new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) : Vector2.zero,
+                Kind = kind, Pos = pos, Radius = radius, Length = length,
+                WindDir = wind ? new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) : Vector2.zero,
                 Tick = 0f, Object = visual.gameObject,
             });
+            placed++;
+        }
+    }
+
+    private bool ZoneTooClose(Vector2 candidate, float radius, float length, float gap)
+    {
+        float extent = radius + length * .5f;
+        for (int i = 0; i < _zones.Count; i++)
+        {
+            ZoneRuntime other = _zones[i];
+            float otherExtent = other.Radius + other.Length * .5f;
+            if (Vector2.Distance(candidate, other.Pos) < extent + otherExtent + gap) return true;
+        }
+        return false;
+    }
+
+    private void AddZoneDetails(Transform parent, ZoneKind kind, float radius, float length)
+    {
+        if (kind == ZoneKind.Spring)
+        {
+            SpriteRenderer ripple = Sprite(parent, new Color(.94f, .97f, .96f, .48f), false, 1);
+            ripple.transform.localScale = new Vector3(.78f, .18f, 1f);
+            ripple.transform.localPosition = new Vector3(0f, .14f, -.02f);
+            return;
+        }
+        if (kind == ZoneKind.Thorns)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = Mathf.PI * .5f * i;
+                SpriteRenderer thorn = Sprite(parent, new Color(.08f, .08f, .07f, .72f), false, 1);
+                thorn.transform.localScale = new Vector3(.08f, radius * .72f, 1f);
+                thorn.transform.localPosition = new Vector3(Mathf.Cos(angle) * radius * .33f,
+                    Mathf.Sin(angle) * radius * .33f, -.02f);
+                thorn.transform.rotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg);
+            }
+            return;
+        }
+        if (kind == ZoneKind.Wind)
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                SpriteRenderer stroke = Sprite(parent, new Color(.86f, .88f, .88f, .22f), false, 1);
+                stroke.transform.localScale = new Vector3(length * .34f, .035f, 1f);
+                stroke.transform.localPosition = new Vector3(-length * .16f, i * radius * .5f, -.02f);
+            }
         }
     }
 
@@ -212,6 +506,7 @@ public sealed partial class ShanhaiUnityApp
             {
                 Vector2 candidate = new Vector2(Range(rng, -21f, 21f), Range(rng, -21f, 21f));
                 if (candidate.magnitude < 7f || !IsSpawnSpotFree(candidate, .9f)) continue;
+                if (ZoneTooClose(candidate, .7f, 0f, .25f)) continue;
                 bool overlaps = false;
                 for (int j = 0; j < _chests.Count; j++)
                     if ((_chests[j].Pos - candidate).sqrMagnitude < 3.2f * 3.2f) overlaps = true;

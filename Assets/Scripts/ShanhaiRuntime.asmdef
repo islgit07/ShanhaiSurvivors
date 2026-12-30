@@ -6,7 +6,7 @@
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,
-  "precompiledReferences": ["UnityEngine.IMGUIModule.dll", "UnityEngine.AudioModule.dll", "UnityEngine.JSONSerializeModule.dll", "UnityEngine.ScreenCaptureModule.dll"],
+  "precompiledReferences": ["UnityEngine.IMGUIModule.dll", "UnityEngine.AudioModule.dll", "UnityEngine.JSONSerializeModule.dll", "UnityEngine.ScreenCaptureModule.dll", "UnityEngine.VideoModule.dll"],
   "autoReferenced": true,
   "defineConstraints": [],
   "versionDefines": [],

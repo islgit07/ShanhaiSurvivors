@@ -15,7 +15,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private static readonly Color Ink = new(0.08f, 0.08f, 0.075f, 1f);
     private static readonly Color SoftInk = new(0.16f, 0.16f, 0.15f, 1f);
 
-    private enum Screen { Menu, SpiritSelect, Game, Settings, MetaGrowth, Pause, Dialogue, Upgrade, Death, RunWon }
+    private enum Screen { Menu, SpiritSelect, Game, Settings, MetaGrowth, Library, Pause, Dialogue, Upgrade, Death, RunWon }
     private static ShanhaiUnityApp _instance;
 
     private readonly RunLevel _level = new RunLevel();
@@ -193,6 +193,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         MetaProgress.Load();
         Application.targetFrameRate = 60;
         BuildCamera();
+        ShanhaiVideoIntro.Ensure();
         BuildAudio();
         _director = new NightDirector(SpawnWarning);
         _director.NightStarted += OnNightStarted;
@@ -209,6 +210,8 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
 
     private void Update()
     {
+        ShanhaiVideoIntro.Visible = _screen == Screen.Menu;
+        if (_worldRoot != null) UpdateFeedback(Time.unscaledDeltaTime);
         _fadeAlpha = Mathf.MoveTowards(_fadeAlpha, _fadeTarget, _fadeSpeed * Time.unscaledDeltaTime);
         if (_running && (_screen == Screen.Game || _screen == Screen.Pause || _screen == Screen.Dialogue))
         {
@@ -244,6 +247,10 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         {
             _screen = Screen.Menu;
         }
+        else if (_screen == Screen.Library && Input.GetKeyDown(KeyCode.Escape))
+        {
+            _screen = Screen.Menu;
+        }
     }
 
     private void OnGUI()
@@ -261,6 +268,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         }
         else if (_screen == Screen.SpiritSelect) DrawSpiritSelect();
         else if (_screen == Screen.MetaGrowth) DrawMetaGrowth();
+        else if (_screen == Screen.Library) DrawLibrary();
         else if (_screen == Screen.Game) DrawGameHud();
         else if (_screen == Screen.Pause) { DrawGameHud(); DrawPause(); }
         else if (_screen == Screen.Dialogue) { DrawGameHud(); DrawDialogue(); }

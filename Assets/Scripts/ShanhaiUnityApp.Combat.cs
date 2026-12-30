@@ -110,6 +110,7 @@ public sealed partial class ShanhaiUnityApp
         _prayTime = 0f;
         _hurtFlash = 0.3f;
         PlaySfx("hurt");
+        SpawnFeedback(_player.transform.position, new Color(.95f, .22f, .18f, .9f), .34f, .28f);
         if (!bypassInvulnerability) _invulnTimer = ShanhaiRules.MasterInvulnTime;
         if (_hp > 0) return;
 
@@ -662,6 +663,8 @@ public sealed partial class ShanhaiUnityApp
     private bool DamageMonster(MonsterRuntime monster, int amount, int sourceCompanionKey)
     {
         if (monster == null || monster.Dead || amount <= 0) return false;
+        SpawnFeedback(monster.Pos, new Color(.12f, .12f, .10f, .75f), .20f, .16f);
+        PlaySfx("hit", .18f);
         if (monster.Armor > 0)
         {
             monster.Armor--;
@@ -678,6 +681,7 @@ public sealed partial class ShanhaiUnityApp
     private void KillMonster(MonsterRuntime monster, int sourceCompanionKey)
     {
         if (monster.Dead) return;
+        SpawnFeedback(monster.Pos, new Color(.82f, .72f, .48f, .85f), .34f, .3f);
         monster.Dead = true;
         if (monster.Object != null) monster.Object.SetActive(false);
         if (monster.Kind == ShanhaiRules.BifangKind) SpawnFireZone(monster.Pos);

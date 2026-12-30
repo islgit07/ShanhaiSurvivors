@@ -20,15 +20,17 @@ public sealed partial class ShanhaiUnityApp
 
     private void DrawMenu()
     {
-        GUI.color = Color.white;
+        float uiAlpha = ShanhaiVideoIntro.UiAlpha;
+        GUI.color = new Color(1f, 1f, 1f, uiAlpha);
         GUI.Label(new Rect(0, 128, 1280, 90), "山海幻灵", _titleStyle);
         GUI.Label(new Rect(0, 214, 1280, 30), "INK SURVIVORS  ·  UNITY EDITION", _smallStyle);
         GUI.Label(new Rect(0, 252, 1280, 34), "一张宣纸，一簇篝火，二十夜山海试炼", _bodyStyle);
-        if (InkButton(new Rect(565, 300, 150, 50), "开始")) _screen = Screen.SpiritSelect;
-        if (RunSave.HasSnapshot && InkButton(new Rect(565, 365, 150, 50), "继续")) StartCoroutine(ResumeRun());
-        if (InkButton(new Rect(565, 430, 150, 50), "养成")) _screen = Screen.MetaGrowth;
-        if (InkButton(new Rect(565, 495, 150, 50), "设置")) _screen = Screen.Settings;
-        GUI.Label(new Rect(0, 555, 1280, 28), $"局外魂魄 · {MetaProgress.Data.Souls}", _smallStyle);
+        if (InkButton(new Rect(565, 275, 150, 46), "开始")) _screen = Screen.SpiritSelect;
+        if (RunSave.HasSnapshot && InkButton(new Rect(565, 335, 150, 46), "继续")) StartCoroutine(ResumeRun());
+        if (InkButton(new Rect(565, 395, 150, 46), "养成")) _screen = Screen.MetaGrowth;
+        if (InkButton(new Rect(565, 455, 150, 46), "设置")) _screen = Screen.Settings;
+        if (InkButton(new Rect(565, 515, 150, 46), "图鉴")) _screen = Screen.Library;
+        GUI.Label(new Rect(0, 580, 1280, 28), $"局外魂魄 · {MetaProgress.Data.Souls}", _smallStyle);
         GUI.Label(new Rect(0, 640, 1280, 28), $"版本 {Version}", _smallStyle);
         GUI.Label(new Rect(0, 675, 1280, 24), "黑白水墨 · 俯视幸存者学习版", _smallStyle);
     }
@@ -157,6 +159,11 @@ public sealed partial class ShanhaiUnityApp
         if (_noticeTime > 0f)
             GUI.Label(new Rect(360, 86, 560, 32), _notice, _bodyStyle);
 
+        DrawMapLegend();
+        string prompt = ContextPrompt();
+        if (!string.IsNullOrEmpty(prompt) && _prayTime <= 0f)
+            GUI.Label(new Rect(350, 560, 580, 30), prompt, _bodyStyle);
+
         if (_prayTime > 0f)
         {
             GUI.Label(new Rect(390, 600, 500, 28), $"祈祷天亮 {_prayTime:0.0} / {ShanhaiRules.CampfireHoldTime:0}", _bodyStyle);
@@ -164,6 +171,42 @@ public sealed partial class ShanhaiUnityApp
             DrawPanel(new Rect(460, 632, 360 * Mathf.Clamp01(_prayTime / ShanhaiRules.CampfireHoldTime), 12), new Color(.16f, .16f, .15f, .95f));
         }
         GUI.Label(new Rect(350, 670, 580, 28), "WASD 移动　E 点火 / 祈祷 / 对话　ESC 暂停", _smallStyle);
+    }
+
+    private string ContextPrompt()
+    {
+        if (_player == null) return "";
+        Vector2 playerPos = _player.transform.position;
+        if (!_campfireLit && _merchant != null && _merchant.activeInHierarchy
+            && !_merchantArriving && Vector2.Distance(playerPos, _merchant.transform.position) <= 1.8f)
+            return "E / A　与行脚灵商对话";
+        float campDistance = playerPos.magnitude;
+        if (campDistance <= ShanhaiRules.CampfireRange)
+            return _campfireLit ? "长按 E / A　祈祷天亮" : "E / A　点燃篝火，进入黑夜";
+        for (int i = 0; i < _chests.Count; i++)
+            if (!_chests[i].Opened && Vector2.Distance(playerPos, _chests[i].Pos) <= ShanhaiRules.ChestInteractRadius)
+                return "靠近宝箱　自动开启";
+        for (int i = 0; i < _zones.Count; i++)
+        {
+            ZoneRuntime zone = _zones[i];
+            if (!ZoneContains(zone, playerPos)) continue;
+            return zone.Kind switch
+            {
+                ZoneKind.Mud => "泥地　移动速度下降",
+                ZoneKind.Spring => "灵泉　持续恢复生命",
+                ZoneKind.Thorns => "荆棘　持续造成伤害",
+                ZoneKind.Wind => "疾风带　顺风加速，逆风减速",
+                _ => "",
+            };
+        }
+        return "";
+    }
+
+    private void DrawMapLegend()
+    {
+        DrawPanel(new Rect(1000, 140, 262, 142), new Color(.97f, .97f, .94f, .92f));
+        GUI.Label(new Rect(1016, 148, 230, 24), "地图效果", _leftStyle);
+        GUI.Label(new Rect(1016, 177, 230, 88), "灵泉　恢复生命\n泥地　移动减速\n荆棘　持续伤害\n疾风带　顺逆风速", _smallStyle);
     }
 
     private static string RosterSpecialName(RunCompanion member)
