@@ -67,25 +67,10 @@ public sealed partial class ShanhaiUnityApp
                 WorldHalf * 2f / Mathf.Max(.01f, ground.sprite.bounds.size.y), 1f);
         ground.name = "PaperGround";
 
-        LineRenderer frame = Line(_worldRoot.transform, Ink, .08f, 1);
-        frame.loop = true;
-        frame.positionCount = 4;
-        frame.SetPositions(new[]
-        {
-            new Vector3(-WorldHalf, -WorldHalf), new Vector3(-WorldHalf, WorldHalf),
-            new Vector3(WorldHalf, WorldHalf), new Vector3(WorldHalf, -WorldHalf),
-        });
-
         var rng = new System.Random(_worldSeed == 0
             ? unchecked(System.Environment.TickCount * 31 + 20261229)
             : _worldSeed);
-        for (int i = 0; i < 6; i++)
-        {
-            Vector2 p = new Vector2(Range(rng, -22f, 22f), Range(rng, -22f, 22f));
-            SpriteRenderer wash = Sprite(_worldRoot.transform, new Color(.78f, .84f, .85f, .46f), true, -1);
-            wash.transform.position = new Vector3(p.x, p.y, .1f);
-            wash.transform.localScale = Vector3.one * Range(rng, 1.2f, 2.2f);
-        }
+        BuildInkLandscape(rng);
 
         // 先摆 PlaneField 的四种形态，再摆效果区、宝箱和散点。
         BuildFormations(rng);
@@ -109,18 +94,196 @@ public sealed partial class ShanhaiUnityApp
         SpriteRenderer playerCore = Sprite(_player.transform, Paper, true, 7);
         playerCore.transform.localScale = Vector3.one * .55f;
 
-        LineRenderer mistLine = Line(_worldRoot.transform, new Color(.15f, .15f, .14f, .10f), .16f, -2);
-        mistLine.positionCount = 6;
-        mistLine.SetPositions(new[]
-        {
-            new Vector3(-23, 14), new Vector3(-14, 12), new Vector3(-5, 14),
-            new Vector3(4, 11), new Vector3(14, 13), new Vector3(23, 10),
-        });
-
         _monsterRoot = new GameObject("Monsters").transform;
         _monsterRoot.SetParent(_worldRoot.transform, false);
         ResetCamera();
         if (Camera.main != null) Camera.main.transform.position = new Vector3(0f, 1.5f, -10f);
+    }
+
+    private void BuildInkLandscape(System.Random rng)
+    {
+        // Godot PlaneField 的 GridLines + InkLandscape 合并迁移。所有装饰层
+        // 只画在 sortingOrder -4~-1，不参与碰撞和刷怪，种子固定后构图稳定。
+        for (int i = 0; i < 42; i++)
+        {
+            Vector2 pos = new Vector2(Range(rng, -WorldHalf + 3f, WorldHalf - 3f),
+                Range(rng, -WorldHalf + 3f, WorldHalf - 3f));
+            if (pos.magnitude < 7f) continue;
+            float radius = Range(rng, 2.4f, 6.2f);
+            Color[] washes =
+            {
+                new Color(.12f, .11f, .10f, .045f),
+                new Color(.22f, .21f, .19f, .032f),
+                new Color(.30f, .35f, .35f, .035f),
+                new Color(.72f, .72f, .68f, .045f),
+            };
+            SpriteRenderer wash = Sprite(_worldRoot.transform, washes[i % washes.Length], true, -4);
+            wash.transform.position = new Vector3(pos.x, pos.y, .2f);
+            wash.transform.localScale = new Vector3(radius * Range(rng, 1.0f, 1.8f), radius, 1f);
+        }
+
+        // 远山与墨溪是原版的视觉主轴，压在世界边缘后方。
+        Vector3[] farMountain = new Vector3[17];
+        Vector3[] nearMountain = new Vector3[17];
+        for (int i = 0; i < 17; i++)
+        {
+            float t = i / 16f;
+            float x = Mathf.Lerp(-WorldHalf - 2f, WorldHalf + 2f, t);
+            farMountain[i] = new Vector3(x, -WorldHalf + 1.5f + Range(rng, .8f, 2.8f), .15f);
+            nearMountain[i] = new Vector3(x, -WorldHalf + .4f + Range(rng, .7f, 2.2f), .10f);
+        }
+        AddLandscapeStroke(farMountain, new Color(.10f, .09f, .08f, .13f), .55f, -3);
+        AddLandscapeStroke(nearMountain, new Color(.07f, .06f, .055f, .20f), .72f, -2);
+        AddLandscapeStroke(nearMountain, new Color(.08f, .08f, .075f, .12f), .10f, -1);
+
+        Vector3[] river = new Vector3[9];
+        float riverBase = Range(rng, 10.5f, 14.5f);
+        for (int i = 0; i < river.Length; i++)
+        {
+            float t = i / 8f;
+            river[i] = new Vector3(Mathf.Lerp(-WorldHalf - 3f, WorldHalf + 3f, t),
+                riverBase + Mathf.Sin(t * Mathf.PI * 1.25f + Range(rng, -.35f, .35f)) * 3f, .12f);
+        }
+        AddLandscapeStroke(river, new Color(.20f, .28f, .29f, .08f), 1.05f, -3);
+        AddLandscapeStroke(river, new Color(.46f, .58f, .59f, .16f), .28f, -2);
+        AddLandscapeStroke(river, new Color(.92f, .95f, .94f, .28f), .055f, -1);
+
+        DrawSanctuaryCourtyard();
+        DrawMeadowDetails(rng);
+        DrawLandscapeShrines(rng);
+        DrawLandscapeMist(rng);
+        DrawLandscapeFrame();
+    }
+
+    private void DrawSanctuaryCourtyard()
+    {
+        DrawLandscapeRing(Vector2.zero, 4.75f, new Color(.08f, .08f, .075f, .22f), .07f, -2);
+        DrawLandscapeRing(Vector2.zero, 4.42f, new Color(.08f, .08f, .075f, .09f), .035f, -2);
+        DrawLandscapeRing(Vector2.zero, 2.45f, new Color(.08f, .08f, .075f, .22f), .045f, -2);
+        SpriteRenderer altar = Sprite(_worldRoot.transform, new Color(.98f, .98f, .97f, .66f), true, -2);
+        altar.transform.position = new Vector3(0f, 0f, .2f);
+        altar.transform.localScale = Vector3.one * 2.35f;
+        SpriteRenderer yin = Sprite(_worldRoot.transform, new Color(.08f, .08f, .075f, .52f), true, -1);
+        yin.transform.position = new Vector3(0f, -.28f, .1f);
+        yin.transform.localScale = Vector3.one * 1.16f;
+        SpriteRenderer yang = Sprite(_worldRoot.transform, new Color(.98f, .98f, .97f, .86f), true, 0);
+        yang.transform.position = new Vector3(0f, .28f, .08f);
+        yang.transform.localScale = Vector3.one * 1.16f;
+        foreach (Vector2 dir in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
+            AddLandscapeStroke(new[]
+            {
+                new Vector3(dir.x * 4.9f, dir.y * 4.9f, .2f),
+                new Vector3(dir.x * 7.0f, dir.y * 7.0f, .2f),
+            }, new Color(.08f, .08f, .075f, .10f), .08f, -2);
+    }
+
+    private void DrawMeadowDetails(System.Random rng)
+    {
+        for (int i = 0; i < 72; i++)
+        {
+            Vector2 p = new Vector2(Range(rng, -WorldHalf + 1.5f, WorldHalf - 1.5f),
+                Range(rng, -WorldHalf + 1.5f, WorldHalf - 1.5f));
+            if (p.magnitude < 6.5f) continue;
+            float lean = Range(rng, -.18f, .18f);
+            AddLandscapeStroke(new[]
+            {
+                new Vector3(p.x, p.y, .1f),
+                new Vector3(p.x + lean, p.y - Range(rng, .18f, .34f), .1f),
+            }, new Color(.08f, .08f, .075f, i % 3 == 0 ? .22f : .11f), .045f, -1);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 p = new Vector2(Range(rng, -WorldHalf + 2f, WorldHalf - 2f),
+                Range(rng, -WorldHalf + 2f, WorldHalf - 2f));
+            if (p.magnitude < 9f) { i--; continue; }
+            float height = Range(rng, 1.2f, 2.5f);
+            AddLandscapeStroke(new[]
+            {
+                new Vector3(p.x, p.y, .1f), new Vector3(p.x + Range(rng, -.35f, .35f), p.y + height, .1f),
+            }, new Color(.08f, .08f, .075f, .26f), .08f, -1);
+            for (int leaf = 0; leaf < 4; leaf++)
+            {
+                float y = p.y + height * (leaf + 1) / 5f;
+                AddLandscapeStroke(new[]
+                {
+                    new Vector3(p.x, y, .1f), new Vector3(p.x + (leaf % 2 == 0 ? .55f : -.55f), y + .18f, .1f),
+                }, new Color(.08f, .08f, .075f, .20f), .045f, -1);
+            }
+        }
+    }
+
+    private void DrawLandscapeShrines(System.Random rng)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 p = new Vector2(Range(rng, -WorldHalf + 4f, WorldHalf - 4f),
+                Range(rng, -WorldHalf + 4f, WorldHalf - 4f));
+            if (p.magnitude < 10f) { i--; continue; }
+            DrawLandscapeRing(p, .62f, new Color(.08f, .08f, .075f, .20f), .045f, -1);
+            AddLandscapeStroke(new[]
+            {
+                new Vector3(p.x, p.y - .36f, .1f), new Vector3(p.x, p.y + .52f, .1f),
+            }, new Color(.08f, .08f, .075f, .18f), .055f, -1);
+            AddLandscapeStroke(new[]
+            {
+                new Vector3(p.x - .36f, p.y + .10f, .1f), new Vector3(p.x + .36f, p.y + .10f, .1f),
+            }, new Color(.08f, .08f, .075f, .14f), .035f, -1);
+        }
+    }
+
+    private void DrawLandscapeMist(System.Random rng)
+    {
+        for (int i = 0; i < 10; i++)
+        {
+            Vector2 p = new Vector2(Range(rng, -WorldHalf + 2f, WorldHalf - 2f),
+                Range(rng, -WorldHalf + 2f, WorldHalf - 2f));
+            if (p.magnitude < 8f) { i--; continue; }
+            float radius = Range(rng, 1.2f, 3.4f);
+            SpriteRenderer mist = Sprite(_worldRoot.transform, new Color(.86f, .89f, .88f, .055f), true, -1);
+            mist.transform.position = new Vector3(p.x, p.y, .18f);
+            mist.transform.localScale = new Vector3(radius * 1.8f, radius * .45f, 1f);
+            Vector3[] curl = new Vector3[5];
+            for (int point = 0; point < curl.Length; point++)
+            {
+                float t = point / 4f;
+                curl[point] = new Vector3(p.x - radius + t * radius * 2f,
+                    p.y + Mathf.Sin(t * Mathf.PI * 1.4f + i) * .24f, .12f);
+            }
+            AddLandscapeStroke(curl, new Color(.18f, .20f, .19f, .08f), .12f, -1);
+        }
+    }
+
+    private void DrawLandscapeFrame()
+    {
+        AddLandscapeStroke(new[]
+        {
+            new Vector3(-WorldHalf, -WorldHalf), new Vector3(-WorldHalf, WorldHalf),
+            new Vector3(WorldHalf, WorldHalf), new Vector3(WorldHalf, -WorldHalf), new Vector3(-WorldHalf, -WorldHalf),
+        }, new Color(.08f, .08f, .075f, .30f), .22f, 1);
+        AddLandscapeStroke(new[]
+        {
+            new Vector3(-WorldHalf + .34f, -WorldHalf + .34f), new Vector3(-WorldHalf + .34f, WorldHalf - .34f),
+            new Vector3(WorldHalf - .34f, WorldHalf - .34f), new Vector3(WorldHalf - .34f, -WorldHalf + .34f),
+            new Vector3(-WorldHalf + .34f, -WorldHalf + .34f),
+        }, new Color(.08f, .08f, .075f, .12f), .05f, 1);
+    }
+
+    private void AddLandscapeStroke(Vector3[] positions, Color color, float width, int order)
+    {
+        LineRenderer stroke = Line(_worldRoot.transform, color, width, order);
+        stroke.positionCount = positions.Length;
+        stroke.SetPositions(positions);
+    }
+
+    private void DrawLandscapeRing(Vector2 center, float radius, Color color, float width, int order)
+    {
+        Vector3[] points = new Vector3[49];
+        for (int i = 0; i < points.Length; i++)
+        {
+            float a = Mathf.PI * 2f * i / 48f;
+            points[i] = new Vector3(center.x + Mathf.Cos(a) * radius, center.y + Mathf.Sin(a) * radius, .2f);
+        }
+        AddLandscapeStroke(points, color, width, order);
     }
 
     private void BuildFormations(System.Random rng)
@@ -274,6 +437,7 @@ public sealed partial class ShanhaiUnityApp
                 sheen.transform.localScale = new Vector3(.52f, .16f, 1f);
                 sheen.transform.localPosition = new Vector3(-.15f, .17f, -.02f);
             }
+            DecorateObstacle(piece.Pos, piece.Radius, pond, rng);
             _obstacles.Add(piece);
         }
     }
@@ -304,7 +468,36 @@ public sealed partial class ShanhaiUnityApp
                 DrawDeadwoodCross(pos);
                 deadwoodPlaced++;
             }
+            DecorateObstacle(pos, radius, deadwood, rng);
             _obstacles.Add(new Obstacle { Pos = pos, Radius = radius });
+        }
+    }
+
+    private void DecorateObstacle(Vector2 position, float radius, bool pondOrDeadwood, System.Random rng)
+    {
+        Color edge = new Color(.08f, .08f, .075f, pondOrDeadwood ? .38f : .48f);
+        DrawLandscapeRing(position, radius * .90f, edge, .045f, 3);
+        if (pondOrDeadwood)
+        {
+            DrawLandscapeRing(position, radius * .57f, new Color(.98f, .98f, .97f, .34f), .028f, 3);
+            SpriteRenderer mark = Sprite(_worldRoot.transform, new Color(.08f, .08f, .075f, .22f), true, 4);
+            mark.transform.position = new Vector3(position.x - radius * .25f, position.y + radius * .18f, -.04f);
+            mark.transform.localScale = Vector3.one * radius * .22f;
+            return;
+        }
+        Vector2 a = position + new Vector2(-radius * .42f, -radius * .58f);
+        Vector2 b = position + new Vector2(radius * .16f, -radius * .10f);
+        Vector2 c = position + new Vector2(radius * .52f, radius * .42f);
+        AddLandscapeStroke(new[]
+        {
+            new Vector3(a.x, a.y, -.04f), new Vector3(b.x, b.y, -.04f), new Vector3(c.x, c.y, -.04f),
+        }, new Color(.08f, .08f, .075f, .34f), .035f, 3);
+        if (rng.NextDouble() > .45)
+        {
+            SpriteRenderer fleck = Sprite(_worldRoot.transform, new Color(.08f, .08f, .075f, .24f), true, 3);
+            fleck.transform.position = new Vector3(position.x + Range(rng, -.35f, .35f) * radius,
+                position.y + Range(rng, -.35f, .35f) * radius, -.04f);
+            fleck.transform.localScale = Vector3.one * radius * .12f;
         }
     }
 

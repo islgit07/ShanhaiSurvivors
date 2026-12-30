@@ -48,6 +48,7 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     private float _settingsMusic = -1f;
     private float _settingsEffects = -1f;
     private Screen _screen = Screen.Menu;
+    private Screen _lastScreen = Screen.Menu;
     private int _hp = ShanhaiRules.MasterMaxHp;
     private int _souls;
     private float _invulnTimer;
@@ -210,6 +211,12 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
 
     private void Update()
     {
+        if (_screen != _lastScreen)
+        {
+            string transition = TransitionClipFor(_screen);
+            if (!string.IsNullOrEmpty(transition)) ShanhaiInkTransition.Play(transition);
+            _lastScreen = _screen;
+        }
         ShanhaiVideoIntro.Visible = _screen == Screen.Menu;
         if (_worldRoot != null) UpdateFeedback(Time.unscaledDeltaTime);
         _fadeAlpha = Mathf.MoveTowards(_fadeAlpha, _fadeTarget, _fadeSpeed * Time.unscaledDeltaTime);
@@ -252,6 +259,20 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
             _screen = Screen.Menu;
         }
     }
+
+    private static string TransitionClipFor(Screen screen) => screen switch
+    {
+        Screen.SpiritSelect => "ink_transition_p2.mp4",
+        Screen.Settings => "ink_transition_p4.mp4",
+        Screen.MetaGrowth => "ink_transition_p7.mp4",
+        Screen.Library => "ink_transition_p7.mp4",
+        Screen.Dialogue => "ink_transition_p3.mp4",
+        Screen.Upgrade => "ink_transition_p10.mp4",
+        Screen.Pause => "ink_transition_p20.mp4",
+        Screen.Death => "ink_transition_p10.mp4",
+        Screen.RunWon => "ink_transition_p20.mp4",
+        _ => "",
+    };
 
     private void OnGUI()
     {
