@@ -3,7 +3,7 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.Video;
 
-/// <summary>水墨开场背景。只播放一次，结束后保留最后一帧，菜单 UI 在视频结束后渐显。</summary>
+/// <summary>水墨开场背景。只播放一次，菜单 UI 在视频上方渐显，结束后保留最后一帧。</summary>
 [DefaultExecutionOrder(-1000)]
 public sealed class ShanhaiVideoIntro : MonoBehaviour
 {
@@ -53,8 +53,8 @@ public sealed class ShanhaiVideoIntro : MonoBehaviour
 
     private void Update()
     {
-        // The menu is the video surface. Reveal the title only after the clip
-        // reaches its last frame, while still recovering if preparation stalls.
+        // The menu is the video surface. Reveal the title as soon as playback
+        // starts so the video remains a living background behind the UI.
         if (!_ready && _player == null) _ready = true;
         if (!_ready && !_player.isPrepared && Time.unscaledTime - _startedAt > 6f) _ready = true;
         _uiAlpha = Mathf.MoveTowards(_uiAlpha, _ready ? 1f : 0f, 1.8f * Time.unscaledDeltaTime);
@@ -63,6 +63,7 @@ public sealed class ShanhaiVideoIntro : MonoBehaviour
     private void OnPrepared(VideoPlayer source)
     {
         _startedAt = Time.unscaledTime;
+        _ready = true;
         source.Play();
     }
 
