@@ -193,6 +193,9 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
         _instance = this;
         MetaProgress.Load();
         Application.targetFrameRate = 60;
+        RenderSettings.fog = false;
+        RenderSettings.skybox = null;
+        RenderSettings.ambientIntensity = 0f;
         BuildCamera();
         ShanhaiVideoIntro.Ensure();
         BuildAudio();

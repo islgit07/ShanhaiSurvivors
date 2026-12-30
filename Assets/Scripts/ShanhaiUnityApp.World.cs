@@ -28,8 +28,14 @@ public sealed partial class ShanhaiUnityApp
         }
 
         camera.orthographic = true;
+        camera.renderingPath = RenderingPath.Forward;
+        camera.transparencySortMode = TransparencySortMode.Orthographic;
+        camera.clearFlags = CameraClearFlags.SolidColor;
         camera.orthographicSize = 6.5f;
         camera.backgroundColor = Paper;
+        camera.allowHDR = false;
+        camera.allowMSAA = false;
+        camera.useOcclusionCulling = false;
         camera.transform.position = new Vector3(0, 0, -10);
     }
 

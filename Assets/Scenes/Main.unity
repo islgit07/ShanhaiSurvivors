@@ -24,7 +24,7 @@ RenderSettings:
   m_AmbientSkyColor: {r: 0.98, g: 0.98, b: 0.97, a: 1}
   m_AmbientEquatorColor: {r: 0.94, g: 0.94, b: 0.93, a: 1}
   m_AmbientGroundColor: {r: 0.82, g: 0.82, b: 0.81, a: 1}
-  m_AmbientIntensity: 1
+  m_AmbientIntensity: 0
   m_SkyboxMaterial: {fileID: 0}
 --- !u!1 &1000
 GameObject:
