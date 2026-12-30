@@ -216,6 +216,8 @@ public sealed partial class ShanhaiUnityApp : MonoBehaviour
     {
         if (_screen != _lastScreen)
         {
+            if (_screen == Screen.Menu && _lastScreen != Screen.Menu)
+                ShanhaiVideoIntro.Replay();
             string transition = TransitionClipFor(_screen);
             if (!string.IsNullOrEmpty(transition)) ShanhaiInkTransition.Play(transition);
             _lastScreen = _screen;

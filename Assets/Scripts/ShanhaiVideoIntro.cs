@@ -26,6 +26,12 @@ public sealed class ShanhaiVideoIntro : MonoBehaviour
         DontDestroyOnLoad(root);
     }
 
+    public static void Replay()
+    {
+        Ensure();
+        _instance.ReplayClip();
+    }
+
     private void Awake()
     {
         _texture = new RenderTexture(1920, 1080, 0, RenderTextureFormat.ARGB32)
@@ -65,6 +71,18 @@ public sealed class ShanhaiVideoIntro : MonoBehaviour
         _startedAt = Time.unscaledTime;
         _ready = true;
         source.Play();
+    }
+
+    private void ReplayClip()
+    {
+        if (_player == null) return;
+        _ready = false;
+        _uiAlpha = 0f;
+        _startedAt = Time.unscaledTime;
+        _player.Stop();
+        _player.time = 0f;
+        try { _player.Prepare(); }
+        catch (Exception) { _ready = true; }
     }
 
     private void OnFinished(VideoPlayer source) => _ready = true;
